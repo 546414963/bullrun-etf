@@ -2,8 +2,8 @@ name: BullRun ETF Daily Update
 
 on:
   schedule:
-    # UTC 13:00 = 北京时间 21:00，周一~周五
-    - cron: "0 13 * * 1-5"
+    # UTC 12:00 = 北京时间 20:00，周一~周五
+    - cron: "0 12 * * 1-5"
   workflow_dispatch:  # 允许手动触发
 
 jobs:
