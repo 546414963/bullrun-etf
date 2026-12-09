@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ETF 份额追踪 · 沪深300</title>
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#ffffff; --line:#e6e9ef;
+    --ink:#1f2733; --ink2:#5b6675; --ink3:#93a0b0;
+    --orange:#f59042; --orange-d:#e87f2c;
+    --up:#d93025; --down:#18a058; --red:#c0392b;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 20px 48px;}
+  header{text-align:center;margin-bottom:14px;}
+  header h1{font-size:21px;margin:0 0 6px;letter-spacing:.5px;}
+  header p{margin:0;color:var(--ink2);font-size:12px;line-height:1.7;}
+  .banner{background:linear-gradient(90deg,#c0392b,#d04536);color:#fff;
+    border-radius:9px;padding:13px 20px;margin-bottom:14px;
+    display:flex;align-items:center;gap:12px;box-shadow:0 2px 8px rgba(192,57,43,.18);}
+  .banner h2{font-size:18px;margin:0;font-weight:700;}
+  .banner .meta{font-size:12px;opacity:.92;background:rgba(255,255,255,.16);
+    padding:3px 10px;border-radius:20px;white-space:nowrap;}
+  .fund-table{width:100%;border-collapse:separate;border-spacing:0;font-size:12px;
+    margin-bottom:16px;border:1px solid var(--line);border-radius:9px;overflow:hidden;
+    background:var(--card);box-shadow:0 1px 3px rgba(20,40,70,.04);}
+  .fund-table th,.fund-table td{padding:9px 10px;border-right:1px solid #eef1f5;
+    border-bottom:1px solid var(--line);white-space:nowrap;}
+  .fund-table th:last-child,.fund-table td:last-child{border-right:none;}
+  .fund-table tbody tr:last-child td{border-bottom:none;}
+  .fund-table th{background:#fafbfc;color:var(--ink2);font-weight:600;font-size:11px;text-align:center;}
+  .fund-table td{text-align:center;}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;
+    padding:16px 18px 12px;margin-bottom:16px;box-shadow:0 1px 3px rgba(20,40,70,.04);}
+  .panel h2{font-size:15px;margin:0 0 2px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+  .panel h2.fold-head{cursor:pointer;user-select:none;}
+  .fold-caret{display:inline-block;width:14px;color:#93a0b0;}
+  .off-ranges{display:inline-flex;gap:2px;background:#e9edf3;padding:3px;border-radius:7px;margin-left:auto;}
+  .off-ranges button{border:0;background:none;color:var(--ink2);font-size:12px;font-weight:600;
+    padding:5px 12px;border-radius:5px;cursor:pointer;font-family:inherit;}
+  .off-ranges button:hover{color:var(--orange-d);}
+  .off-ranges button.on{background:#fff;color:var(--orange-d);box-shadow:0 1px 4px rgba(20,40,70,.10);}
+  .chart{width:100%;height:360px;}
+  .zoom-info{display:flex;gap:12px;font-size:11px;color:var(--ink2);margin-top:2px;padding-top:8px;border-top:1px dashed var(--line);}
+  .zoom-info .range{color:var(--red);font-weight:600;}
+  .tabs{display:inline-flex;gap:2px;background:#e9edf3;padding:4px;border-radius:9px;margin-bottom:18px;}
+  .tabs a{text-decoration:none;color:var(--ink2);font-size:13px;font-weight:600;
+    padding:8px 16px;border-radius:6px;transition:all .15s;white-space:nowrap;}
+  .tabs a:hover{color:var(--orange-d);}
+  .tabs a.active{background:#fff;color:var(--orange-d);box-shadow:0 1px 4px rgba(20,40,70,.10);}
+  /* 占位页面 */
+  .placeholder{text-align:center;padding:80px 20px;color:var(--ink3);}
+  .placeholder .emoji{font-size:48px;margin-bottom:16px;}
+  .placeholder h2{font-size:20px;color:var(--ink);margin-bottom:8px;}
+  .placeholder p{font-size:13px;max-width:420px;margin:0 auto;line-height:1.8;}
+  .placeholder .back{display:inline-block;margin-top:24px;padding:10px 24px;background:var(--orange-d);
+    color:#fff;text-decoration:none;border-radius:6px;font-size:13px;font-weight:600;}
+  .placeholder .back:hover{background:#d46e1f;}
+</style>
+<link rel="stylesheet" href="nav.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>ETF 份额追踪 · 沪深300</h1>
+    <p id="subtitle">—</p>
+  </header>
+
+  <div class="tabs"><a href="official.html">官军资金监控</a><a href="etf.html" class="active">沪深300 ETF</a><a href="dividend.html">红利 ETF</a><a href="csi500.html">中证500 ETF</a><a href="chinext.html">创业板 ETF</a><a href="nasdaq.html">纳指 ETF</a></div>
+
+  <div class="banner">
+    <h2>沪深300 ETF · 规模前五（占比 ~90%）</h2>
+    <span class="meta" id="bannerMeta">—</span>
+  </div>
+
+  <div style="padding:60px 20px;text-align:center;color:#93a0b0;font-size:13px;line-height:1.9;">
+    沪深300 ETF 专项页面建设中，核心数据已合入「官军资金监控」。<br>
+    <a href="official.html" style="color:#e67e22;">→ 查看官军资金监控</a>
+  </div>
+
+</div>
+
+<script src="echarts.min.js"></script>
+
+<script>
+  /* 骨架占位 JS：等待对应 data_etf_{code}.js + 专用 app.js 建设完成 */
+  (function(){
+    document.getElementById('subtitle').textContent = '数据建设中 · 敬请期待';
+    document.getElementById('bannerMeta').textContent = '敬请期待';
+  })();
+</script>
+
+<script src="nav.js"></script>
+</body>
+</html>

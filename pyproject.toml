@@ -1,0 +1,35 @@
+[project]
+name = "bullrun-etf"
+version = "0.1.0"
+description = "BullRun ETF Monitor - Cloudflare Python Worker"
+requires-python = ">=3.13"
+dependencies = [
+    "numpy>=2.0",
+    "pandas>=2.2",
+    "requests>=2.31",
+    "beautifulsoup4>=4.12",
+    "lxml>=5.2",
+    "html5lib>=1.1",
+    "tqdm>=4.66",
+    "xlrd>=2.0",
+    "openpyxl>=3.1",
+    "soupsieve>=2.5",
+    "charset-normalizer>=3.3",
+    "idna>=3.6",
+    "certifi>=2024.2",
+    "urllib3>=2.2",
+    "python-dateutil>=2.9",
+    "et_xmlfile>=1.1",
+    "six>=1.16",
+    "threadpoolctl>=3.3",
+    "akshare",
+]
+
+[dependency-groups]
+dev = [
+    "workers-py",
+    "workers-runtime-sdk",
+]
+
+[tool.pywrangler]
+allow-build = ["*"]

@@ -1,0 +1,7 @@
+# Cloudflare Pages 配置：构建静态页
+# 这个文件告诉 CF Pages 怎么部署我们的静态站
+name = "bullrun"
+compatibility_date = "2026-12-09"
+
+# 不需要构建（纯静态）
+# 直接把 web/ 目录作为输出

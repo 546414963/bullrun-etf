@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
+<meta name="robots" content="index,follow">
+<title>ETF 份额追踪 · 官军 | CycWatch 市场周期监控</title>
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#ffffff; --line:#e6e9ef;
+    --ink:#1f2733; --ink2:#5b6675; --ink3:#93a0b0;
+    --orange:#f59042; --orange-d:#e87f2c;
+    --up:#d93025; --down:#18a058;
+    --red:#c0392b; --red-l:#d94b3a;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; background:var(--bg); color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1180px; margin:0 auto; padding:22px 20px 48px;}
+  header{text-align:center; margin-bottom:14px;}
+  header h1{font-size:21px; margin:0 0 6px; letter-spacing:.5px;}
+  header p{margin:0; color:var(--ink2); font-size:12px; line-height:1.7;}
+  .banner{
+    background:linear-gradient(90deg,#c0392b,#d04536); color:#fff;
+    border-radius:9px; padding:13px 20px; margin-bottom:14px;
+    display:flex; align-items:center; gap:12px; box-shadow:0 2px 8px rgba(192,57,43,.18);
+  }
+  .banner h2{font-size:18px; margin:0; font-weight:700;}
+  .banner .meta{font-size:12px; opacity:.92; background:rgba(255,255,255,.16);
+    padding:3px 10px; border-radius:20px; white-space:nowrap;}
+  .panel{
+    background:var(--card); border:1px solid var(--line); border-radius:10px;
+    padding:16px 18px 12px; margin-bottom:16px; box-shadow:0 1px 3px rgba(20,40,70,.04);
+  }
+  .panel h2{font-size:15px; margin:0 0 2px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+  .panel h2.fold-head{cursor:pointer;user-select:none;}
+  .fold-caret{display:inline-block;width:14px;color:#93a0b0;}
+  .c-up{color:var(--up);} .c-down{color:var(--down);} .c-flat{color:var(--ink2);}
+  .off-ranges{display:inline-flex; gap:2px; background:#e9edf3; padding:3px; border-radius:7px; margin-left:auto;}
+  .off-ranges button{border:0; background:none; color:var(--ink2); font-size:12px; font-weight:600;
+    padding:5px 12px; border-radius:5px; cursor:pointer; font-family:inherit;}
+  .off-ranges button:hover{color:var(--orange-d);}
+  .off-ranges button.on{background:#fff; color:var(--orange-d); box-shadow:0 1px 4px rgba(20,40,70,.10);}
+  .chart{width:100%; height:340px;}
+  .zoom-info{display:flex; gap:12px; font-size:11px; color:var(--ink2); margin-top:2px; padding-top:8px; border-top:1px dashed var(--line);}
+  .zoom-info .range{color:var(--red); font-weight:600;}
+  .data-table{width:100%; border-collapse:separate; border-spacing:0; font-size:12px;
+    margin-top:8px; border:1px solid var(--line); border-radius:8px; overflow:hidden;}
+  .data-table th,.data-table td{padding:9px 10px; border-right:1px solid #eef1f5;
+    border-bottom:1px solid var(--line); text-align:right; white-space:nowrap;}
+  .data-table th{background:#fafbfc; color:var(--ink2); font-weight:600; font-size:11px; text-align:center;}
+  .data-table th:last-child,.data-table td:last-child{border-right:none;}
+  .data-table tbody tr:last-child td{border-bottom:none;}
+  .data-table td:first-child{text-align:left; font-weight:600;}
+  .data-table tbody td.cr-cell{text-align:center;}
+  .data-table tr.hl-row td{background:#fff7ef;}
+  .data-table tr.total-row td{background:#f4f6f9; font-weight:700; color:var(--ink);}
+  .data-table tr.seg-in td{background:#fff6f5;}
+  .data-table tr.seg-flow td{background:#f3fbf7;}
+  .data-table thead th.net-col{background:#fff3e8; color:var(--orange-d);}
+  .data-table tbody tr td.net-col{font-weight:800; font-size:13px; background:rgba(245,144,66,.12); text-align:center;}
+  .data-table tr.ongoing td:first-child::after{content:'进行中'; display:inline-block; margin-left:6px;
+    font-size:10px; font-weight:600; color:#fff; background:var(--orange-d); padding:1px 6px; border-radius:10px;}
+  .date-tag{font-size:12px; font-weight:500; color:var(--ink3); letter-spacing:0;}
+  .fund-table{width:100%; border-collapse:separate; border-spacing:0; font-size:12px;
+    margin-bottom:16px; border:1px solid var(--line); border-radius:9px; overflow:hidden;
+    background:var(--card); box-shadow:0 1px 3px rgba(20,40,70,.04);}
+  .fund-table th,.fund-table td{padding:9px 10px; border-right:1px solid #eef1f5;
+    border-bottom:1px solid var(--line); white-space:nowrap;}
+  .fund-table th:last-child,.fund-table td:last-child{border-right:none;}
+  .fund-table tbody tr:last-child td{border-bottom:none;}
+  .fund-table th{background:#fafbfc; color:var(--ink2); font-weight:600; font-size:11px; text-align:center;}
+  .fund-table td{text-align:center;}
+  .fund-table tbody tr:hover td{background:#fff8f1;}
+  .idx-table{table-layout:fixed; min-width:700px;}
+  .idx-table th:first-child{width:15%;}
+  .idx-table th:nth-child(2),.idx-table td.etf-cell{width:30%; text-align:center;
+    white-space:normal; font-size:12px; line-height:1.5; color:var(--ink2); font-weight:700;}
+  .idx-table td.idx-cell{text-align:center; vertical-align:middle;
+    background:#f8fafc; color:var(--ink); font-weight:700;}
+  .idx-table .idx-date{color:#c0392b; font-weight:700; font-size:12px; margin-left:6px;}
+  .etf-align{position:relative; display:inline-block; text-align:right;}
+  .etf-ghost{visibility:hidden; white-space:nowrap;}
+  .etf-text{position:absolute; right:0; top:0; white-space:nowrap;}
+  .idx-table th:nth-child(3),.idx-table th:nth-child(4),.idx-table td.num-cell{width:18%; text-align:center; white-space:nowrap;
+    font-variant-numeric:tabular-nums;}
+  .idx-table th:nth-child(5){width:19%; font-weight:700; color:var(--ink);}
+  .idx-table tbody tr:nth-child(even) td.etf-cell,
+  .idx-table tbody tr:nth-child(even) td.num-cell{background:#fbfcfe;}
+  .idx-table tr.total-row td{border-top:2px solid #e2e7ee; background:#f1f4f8;
+    font-weight:700; color:var(--ink);}
+  .stage-count{font-size:11px; font-weight:500; color:var(--ink3);}
+  .stage-toolbar{display:flex; align-items:center; gap:8px; margin:8px 0 0; flex-wrap:wrap;}
+  .stage-toolbar .lab{font-size:11px; color:var(--ink2);}
+  .stage-toolbar input{width:70px; padding:4px 6px; border:1px solid var(--line); border-radius:5px;
+    font-size:12px; font-family:inherit; color:var(--ink); text-align:right;}
+  .stage-toolbar button{border:1px solid var(--line); background:#fff; color:var(--orange-d); font-size:11px;
+    font-weight:600; padding:5px 12px; border-radius:5px; cursor:pointer; font-family:inherit;}
+  .stage-toolbar button:hover{background:#fff7ef;}
+  .tabs{display:inline-flex; gap:2px; background:#e9edf3; padding:4px; border-radius:9px; margin-bottom:18px;}
+  .tabs a{text-decoration:none; color:var(--ink2); font-size:13px; font-weight:600;
+    padding:8px 16px; border-radius:6px; transition:all .15s; white-space:nowrap;}
+  .tabs a:hover{color:var(--orange-d);}
+  .tabs a.active{background:#fff; color:var(--orange-d); box-shadow:0 1px 4px rgba(20,40,70,.10);}
+</style>
+<link rel="stylesheet" href="nav.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>官军资金监控</h1>
+    <p id="subtitle">—</p>
+  </header>
+
+  <div class="tabs">
+    <a href="official.html" class="active">官军资金监控</a>
+    <a href="etf.html">沪深300 ETF</a>
+    <a href="dividend.html">红利 ETF</a>
+    <a href="csi500.html">中证500 ETF</a>
+    <a href="chinext.html">创业板 ETF</a>
+  </div>
+
+  <div class="banner">
+    <h2>官军资金监控</h2>
+    <span class="meta" id="bannerMeta">—</span>
+  </div>
+
+  <table class="fund-table idx-table" id="indexTable"></table>
+
+  <div class="panel">
+    <h2 class="fold-head"><span class="fold-caret">▾</span>净申购
+      <span class="off-ranges" id="offRanges">
+        <button type="button" data-r="6m">近半年</button>
+        <button type="button" data-r="1y" class="on">近一年</button>
+        <button type="button" data-r="2y">近两年</button>
+        <button type="button" data-r="all">所有</button>
+      </span>
+    </h2>
+    <div class="fold-body">
+      <div id="chartOfficial" class="chart"></div>
+      <div class="zoom-info"><span class="range" id="offRange">—</span><span id="offSignal"></span></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2 class="fold-head"><span class="fold-caret">▾</span>异常区间累计净流入 / 流出 <span class="stage-count" id="segCount"></span></h2>
+    <div class="fold-body">
+      <div class="stage-toolbar">
+        <span class="lab">异常强度阈值（滚动日均净申购，亿元/日）</span>
+        <input type="number" id="segThreshold" value="80" min="30" max="500" step="10">
+        <button type="button" id="segRecalc">重新识别</button>
+      </div>
+      <table class="data-table" id="stageTable"></table>
+    </div>
+  </div>
+
+</div>
+
+<script src="echarts.min.js"></script>
+<script src="data_etf_official.js?v=5"></script>
+<script src="official-app.js?v=21"></script>
+<script src="panel-fold.js"></script>
+<script src="nav.js"></script>
+</body>
+</html>

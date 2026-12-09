@@ -1,0 +1,16 @@
+# Cloudflare Python Worker — BullRun ETF Monitor
+# 官军资金监控 + 纳指ETF追踪定时采集
+
+name = "bullrun-etf"
+main = "src/entry.py"
+compatibility_date = "2026-12-08"
+compatibility_flags = ["python_workers"]
+
+# 临时验证：每分钟跑一次，测完改回 0 13 * * 1-5
+[triggers]
+crons = ["* * * * *"]
+
+# KV 存储执行痕迹
+[[kv_namespaces]]
+binding = "bullrun_log"
+id = "d35ec6872ec0494e9ae6036425b7851e"

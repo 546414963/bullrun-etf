@@ -1,0 +1,49 @@
+name: BullRun ETF Daily Update
+
+on:
+  schedule:
+    # UTC 13:00 = 北京时间 21:00，周一~周五
+    - cron: "0 13 * * 1-5"
+  workflow_dispatch:  # 允许手动触发
+
+jobs:
+  update-pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install akshare + deps
+        run: |
+          python -m pip install --upgrade pip
+          pip install akshare pandas numpy requests beautifulsoup4 lxml html5lib tqdm xlrd openpyxl
+
+      - name: Setup wrangler
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install -g wrangler
+
+      - name: Run collector (official + nasdaq)
+        run: |
+          python _quick_build.py official
+          python _quick_build.py nasdaq
+
+      - name: Verify output
+        run: |
+          echo "=== data_etf_official.js ==="
+          ls -la web/data_etf_official.js
+          echo "=== data_etf_nasdaq.js ==="
+          ls -la web/data_etf_nasdaq.js
+
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: wrangler pages deploy web --project-name=bullrun

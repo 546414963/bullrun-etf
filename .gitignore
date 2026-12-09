@@ -1,0 +1,22 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Workers 本地构建产物
+python_modules/
+.venv-workers/
+.wrangler/
+src/vendor/
+vendor/
+pylock.toml
+
+# 日志
+logs/
+
+# 临时脚本
+*.bak
+*.tmp
+
+# Node
+node_modules/
