@@ -39,7 +39,10 @@
   var KEY_COLLAPSE='sideNav.collapsed';
   function lsGet(k){ try{return localStorage.getItem(k);}catch(e){return null;} }
   function lsSet(k,v){ try{localStorage.setItem(k,v);}catch(e){} }
-  function file(){ return (location.pathname.split('/').pop()||'index.html'); }
+  /* 当前页面名。注意 Cloudflare Pages 会做干净 URL 重写：/official.html 实际跑在 /official 上，
+     所以统一去掉 .html 后缀再比较（match 配置里两种写法都兼容），否则导航高亮在全站都失效。 */
+  function file(){ return (location.pathname.split('/').pop()||'index').replace(/\.html$/,'')||'index'; }
+  function normRoute(s){ return String(s||'').replace(/\.html$/,''); }
   function rgba(hex,a){
     var h=(hex||'#8ea0b8').replace('#','');
     if(h.length===3) h=h.split('').map(function(c){return c+c;}).join('');
@@ -57,8 +60,8 @@
   function currentId(){
     var f=file(), found=null;
     NAV_CONFIG.forEach(function(it){
-      if((it.match||[]).indexOf(f)>=0) found=it.id;
-      (it.children||[]).forEach(function(ch){ if((ch.match||[]).indexOf(f)>=0) found=ch.id; });
+      if((it.match||[]).map(normRoute).indexOf(f)>=0) found=it.id;
+      (it.children||[]).forEach(function(ch){ if((ch.match||[]).map(normRoute).indexOf(f)>=0) found=ch.id; });
     });
     return found;
   }
@@ -282,7 +285,7 @@
      实现：ghost 隐藏基准文本撑宽 + td 居中该容器，实际文本绝对定位右缘对齐 ghost 右缘。
      price 展开季度、production 展开月度等动态行由 MutationObserver / click 自动重算；
      内容无变化时不写 DOM，避免观察循环。 */
-  var CR_PAGES=['index.html','mysteel.html','smm.html','price.html','production.html','trade.html'];
+  var CR_PAGES=['index','mysteel','smm','price','production','trade'];
   var CR_SELECTOR='#statBody,#spreadStatBody,#aluStatBody,#kpiCmpBody';
   var crApplying=false, crTimer=null;
   function escHtmlCr(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
