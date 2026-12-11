@@ -20,3 +20,9 @@ logs/
 
 # Node
 node_modules/
+
+# Local secrets (never commit)
+.config.ini
+_trigger.py
+_verify_*.py
+_test_*.py

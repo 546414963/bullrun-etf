@@ -1,6 +1,8 @@
 name: BullRun ETF Daily Update
 
 on:
+  push:
+    branches: [main]
   schedule:
     # UTC 12:00 = 北京时间 20:00，周一~周五
     - cron: "0 12 * * 1-5"
