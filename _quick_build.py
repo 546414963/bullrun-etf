@@ -112,9 +112,11 @@ def main():
     print(f"=== {target} 组装 === 交易日 {len(dates)}: {dates[0]} ~ {dates[-1]}")
 
     # ============================================================
-    # 份额拉取（akshare 1.18.14+ 新接口，全实时、全历史）
-    # fund_etf_scale_sse(date=YYYYMMDD) → SSE 每日份额，支持历史
-    # fund_etf_scale_szse()             → SZSE 全部 ETF 当前份额（无日期参数）
+    # 份额拉取（akshare 新接口，全实时、全历史）
+    # fund_etf_scale_sse(date=YYYYMMDD)        → SSE 每日份额，支持历史
+    # fund_scale_daily_szse(start,end,symbol)  → SZSE 每日份额，支持历史区间（单次≤6个月）
+    # 注：fund_etf_scale_szse() 只是"当日快照"，且快照对应的是上一交易日，
+    #     早期版本直接写到最新交易日，会造成日期错位并让缺口日合计份额偏小，已弃用。
     # ============================================================
     print("[份额] SSE 份额（akshare fund_etf_scale_sse）...")
     sse_shares = {}  # {date: {code: 亿份}}
@@ -154,8 +156,8 @@ def main():
     total_sse = sum(len(v) for v in sse_shares.values())
     print(f"  SSE 总计 {total_sse} 行（历史+新增）")
 
-    # SZSE：当前最新份额（基金规模接口无日期参数）
-    print("[份额] SZSE 份额（akshare fund_etf_scale_szse）...")
+    # SZSE：日频接口带日期区间，可回补历史（单次查询跨度不超过 6 个月）
+    print("[份额] SZSE 份额（akshare fund_scale_daily_szse）...")
     szse_shares = {}
     szse_codes = [c for c in codes if exch_map[c] == "SZSE"]
 
@@ -167,18 +169,54 @@ def main():
                     szse_shares.setdefault(row["date"], {})[code] = row["share"]
         print(f"  从旧 JS 恢复 SZSE {sum(len(v) for v in szse_shares.values())} 行")
 
-    # 用新接口更新最近一天的份额
-    latest_szse_date = dates[-1]
-    try:
-        df_szse = ak.fund_etf_scale_szse()
-        if df_szse is not None and not df_szse.empty:
-            for _, r in df_szse.iterrows():
-                code = str(r["基金代码"]).zfill(6)
-                if code not in szse_codes: continue
-                szse_shares.setdefault(latest_szse_date, {})[code] = float(r["基金份额"]) / 1e8
-            print(f"  {latest_szse_date}: SZSE 新接口更新 {len([c for c in szse_codes if c in df_szse['基金代码'].values])} 只")
-    except Exception as e:
-        print(f"  SZSE ERR {e}")
+    def _szse_pull(start_d, end_d):
+        """拉取 [start_d, end_d] 区间的深市日频份额，返回更新行数。区间跨度需 ≤6 个月。"""
+        n = 0
+        try:
+            df = ak.fund_scale_daily_szse(start_date=start_d.replace("-", ""),
+                                          end_date=end_d.replace("-", ""), symbol="ETF")
+        except Exception as e:
+            print(f"  SZSE {start_d}~{end_d} ERR {e}")
+            return 0
+        if df is None or df.empty:
+            return 0
+        for _, r in df.iterrows():
+            code = str(r["基金代码"]).zfill(6)
+            if code not in szse_codes: continue
+            d = str(r["日期"])[:10]
+            if d < START: continue
+            # 日频接口是官方历史，直接覆盖（可修正早期快照写错日期造成的错位）
+            szse_shares.setdefault(d, {})[code] = round(float(r["基金份额"]) / 1e8, 4)
+            n += 1
+        return n
+
+    # ① 最近 45 个交易日：覆盖日常增量，并修正快照日期错位
+    pull_start = dates[-45] if len(dates) >= 45 else dates[0]
+    got = _szse_pull(pull_start, end)
+    print(f"  {pull_start} ~ {end}: 更新 {got} 条（最近 45 个交易日）")
+
+    # ② 补齐历史上仍缺失的日期（最早缺口至今，按 ≤6 个月分块）
+    missing = sorted({d for d in dates for c in szse_codes if c not in szse_shares.get(d, {})})
+    if missing:
+        need_from = missing[0]
+        print(f"  历史缺口 {len(missing)} 个交易日，从 {need_from} 开始回补")
+        cur = need_from
+        while cur <= end:
+            # 6 个月一块（按自然月近似，留 20 天余量）
+            y, m, d_ = (int(x) for x in cur.split("-"))
+            m6 = m + 5
+            y6 = y + (m6 - 1) // 12
+            m6 = (m6 - 1) % 12 + 1
+            chunk_end = f"{y6}-{m6:02d}-{min(d_, 28):02d}"
+            if chunk_end > end: chunk_end = end
+            got2 = _szse_pull(cur, chunk_end)
+            print(f"    {cur} ~ {chunk_end}: 更新 {got2} 条")
+            if chunk_end >= end: break
+            # 下一块从 chunk_end 之后开始
+            nxt = (pd.Timestamp(chunk_end) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+            cur = nxt
+        missing2 = sorted({d for d in dates for c in szse_codes if c not in szse_shares.get(d, {})})
+        print(f"  回补后仍缺口 {len(missing2)} 个交易日")
 
     total_szse = sum(len(v) for v in szse_shares.values())
     print(f"  SZSE 总计 {total_szse} 行（历史+新增）")
