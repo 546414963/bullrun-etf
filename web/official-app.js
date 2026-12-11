@@ -234,7 +234,9 @@
       var x0=L+Wgrid*(i0/(rows.length-1||1));
       var x1=L+Wgrid*(i1/(rows.length-1||1));
       var col=b.dir>0?'rgba(217,75,58,.07)':'rgba(58,168,120,.07)';
-      items.push({type:'rect',x:x0,y:T,shape:{width:x1-x0,height:Hgrid},
+      /* silent:true 必须给：graphic 默认会参与命中测试，色带盖在柱子上会挡住 hover，
+         导致鼠标落在区间色带内时 tooltip 不显示（柱子上移入色带即无净申购金额） */
+      items.push({type:'rect',x:x0,y:T,z:1,silent:true,shape:{width:x1-x0,height:Hgrid},
         style:{fill:col,stroke:'transparent'}});
     });
     chart.setOption({graphic:items}, {replaceMerge:['graphic']});
