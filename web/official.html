@@ -147,13 +147,17 @@
     <span class="meta" id="bannerMeta">—</span>
   </div>
 
-  <!-- 合计摘要：份额 / 规模 / 净申购，随下方图表悬停日期联动 -->
+  <!-- 合计摘要：净申购 / 份额 / 规模，随下方图表悬停日期联动 -->
   <div class="sum-card">
     <div class="sum-head">
       <span class="t"><b>合计</b> <span id="sumCount">—</span> 只宽基 ETF<em>交易所每日清算口径</em></span>
       <span class="d" id="sumDate">截至 —</span>
     </div>
     <div class="sum-grid">
+      <div class="sum-item hot">
+        <span class="sum-lab">合计净申购</span>
+        <span class="sum-val" id="sumFlow">—</span><span class="sum-unit">亿元</span>
+      </div>
       <div class="sum-item">
         <span class="sum-lab">合计份额</span>
         <span class="sum-val" id="sumShare">—</span><span class="sum-unit">亿份</span>
@@ -161,10 +165,6 @@
       <div class="sum-item">
         <span class="sum-lab">合计规模</span>
         <span class="sum-val" id="sumScale">—</span><span class="sum-unit">亿元</span>
-      </div>
-      <div class="sum-item hot">
-        <span class="sum-lab">合计净申购</span>
-        <span class="sum-val" id="sumFlow">—</span><span class="sum-unit">亿元</span>
       </div>
     </div>
   </div>
