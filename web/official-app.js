@@ -216,27 +216,52 @@
     return segList;
   }
 
+  /* 取真实绘图区矩形。grid 配了 containLabel:true，left/right 表示"含坐标轴标签"的外边界，
+     实际绘图区要再让出 y 轴标签宽度（约 40px）；直接用 58/18 手算会让色带整体偏左。 */
+  function gridRect(){
+    try{
+      var cs=chart.getModel().getComponent('grid').coordinateSystem;
+      var r=cs.getRect();
+      if(r && r.width>0 && r.height>0) return r;
+    }catch(e){}
+    return {x:0,y:0,width:chart.getWidth(),height:chart.getHeight()};
+  }
+
   function drawAreaBands(){
     var rows=visibleRows();
     if(!rows.length) return;
-    var W=chart.getWidth(), H=chart.getHeight(), L=58, R=18, T=18, B=38;
     var thr=+document.getElementById('segThreshold').value||80;
     var bands=allSegments(thr);
-    var Wgrid=W-L-R, Hgrid=H-T-B;
-    var d0=rows[0].date, d1=rows[rows.length-1].date, pos={};
-    rows.forEach(function(r,i){ pos[r.date]=i; });
+    var rect=gridRect();
+    var xMin=rect.x, xMax=rect.x+rect.width;
+    /* 半个类目宽：让色带正好盖住首尾柱子的外边缘，而不是停在柱子中心 */
+    var half=rows.length>1?(rect.width/rows.length)/2:0;
+
+    /* 类目索引 → 像素，交给 ECharts 换算（会自动考虑 dataZoom 与 boundaryGap），
+       不再用 i/(n-1) 手算：柱状图 boundaryGap 默认 true，类目中心是 (i+0.5)/n */
+    var idx={};
+    chartRows.forEach(function(r,i){ idx[r.date]=i; });
+    function px(date){
+      var i=idx[date];
+      if(i==null) return null;
+      var v=chart.convertToPixel({xAxisIndex:0}, i);
+      return (v==null||isNaN(v))?null:v;
+    }
+
     var items=[];
     bands.forEach(function(b){
-      if(b.endDate<d0 || b.startDate>d1) return;      /* 整段在视野外 */
-      var i0=pos[b.startDate], i1=pos[b.endDate];
-      if(i0==null) i0=0;                              /* 段起点在视野左侧：色带贴边 */
-      if(i1==null) i1=rows.length-1;                  /* 段终点在视野右侧 */
-      var x0=L+Wgrid*(i0/(rows.length-1||1));
-      var x1=L+Wgrid*(i1/(rows.length-1||1));
+      if(b.endDate<rows[0].date || b.startDate>rows[rows.length-1].date) return;  /* 整段在视野外 */
+      var p0=px(b.startDate), p1=px(b.endDate);
+      if(p0==null||p1==null) return;
+      /* 段可能跨出视野：夹到绘图区边界 */
+      var x0=Math.max(xMin, p0-half);
+      var x1=Math.min(xMax, p1+half);
+      if(x1<=x0) return;
       var col=b.dir>0?'rgba(217,75,58,.07)':'rgba(58,168,120,.07)';
       /* silent:true 必须给：graphic 默认会参与命中测试，色带盖在柱子上会挡住 hover，
          导致鼠标落在区间色带内时 tooltip 不显示（柱子上移入色带即无净申购金额） */
-      items.push({type:'rect',x:x0,y:T,z:1,silent:true,shape:{width:x1-x0,height:Hgrid},
+      items.push({type:'rect',x:x0,y:rect.y,z:1,silent:true,
+        shape:{width:x1-x0,height:rect.height},
         style:{fill:col,stroke:'transparent'}});
     });
     chart.setOption({graphic:items}, {replaceMerge:['graphic']});
