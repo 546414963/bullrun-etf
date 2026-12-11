@@ -58,18 +58,19 @@
      覆盖不全（深市缺快照）时份额/规模留空：份额是存量，少一只就会把合计拉低约 800 亿 */
   function computeTotals(d){
     var totShare=TOTAL.reduce(function(s,r){ return r.date===d?r.share:s; }, null);
-    var totScale=0, totFlow=0, hasFlow=false, cov=0;
+    var totScale=0, totFlow=0, hasFlow=false, cov=0, fcov=0;
     Object.keys(SERIES).forEach(function(c){
       if(c==='TOTAL') return;
       var s=SHARE[c]&&SHARE[c][d]; var cl=CLOSE[c]&&CLOSE[c][d]; var f=FLOW[c]&&FLOW[c][d];
       if(s!=null){ cov++; if(cl!=null) totScale+=s*cl; }
-      if(f!=null){ totFlow+=f; hasFlow=true; }
+      if(f!=null){ totFlow+=f; hasFlow=true; fcov++; }
     });
     var full=(cov===C.codes.length);
     return {share: full?totShare:null,
       scale: full?Math.round(totScale*100)/100:null,
       flow: hasFlow?Math.round(totFlow*100)/100:null,
-      cov:cov, total:C.codes.length, full:full};
+      cov:cov, fcov:fcov, total:C.codes.length, full:full,
+      flowFull:(fcov===C.codes.length)};
   }
 
   /* ========== 顶部合计摘要卡（随悬停日期联动） ========== */
@@ -78,14 +79,15 @@
     var cnt=document.getElementById('sumCount');
     if(cnt) cnt.textContent=C.codes.length;
     var dt=document.getElementById('sumDate');
-    if(dt) dt.textContent='截至 '+d+(t.full?'':' · '+t.cov+'/'+t.total+' 只有份额')+(hoverDate?' · 鼠标悬停':'');
+    var covNote = !t.full ? ' · '+t.cov+'/'+t.total+' 只有份额' : (!t.flowFull ? ' · 净申购 '+t.fcov+'/'+t.total : '');
+    if(dt) dt.textContent='截至 '+d+covNote+(hoverDate?' · 鼠标悬停':'');
     var s=document.getElementById('sumShare');
     if(s) s.textContent=t.share!=null?fmt(t.share,2):'—';
     var sc=document.getElementById('sumScale');
     if(sc) sc.textContent=t.scale!=null?fmt(t.scale,2):'—';
     var f=document.getElementById('sumFlow');
     if(f){
-      f.textContent=t.flow!=null?(t.full?'':'≈')+sgn(t.flow,2):'—';
+      f.textContent=t.flow!=null?(t.flowFull?'':'≈')+sgn(t.flow,2):'—';
       f.className='sum-val '+(t.flow>0?'c-up':t.flow<0?'c-down':'');
     }
   }
@@ -122,10 +124,11 @@
     /* 合计行：与顶部摘要卡共用 computeTotals，数字必然一致 */
     var tot=computeTotals(d);
     html+='<tr class="total-row"><td><b>合计</b></td><td><b>'+C.codes.length+' 只宽基 ETF'+
-      (tot.full?'':'<br><small style="font-weight:400;color:var(--ink3);">'+tot.cov+' 只有份额数据</small>')+'</b></td>'+
+      (!tot.full?'<br><small style="font-weight:400;color:var(--ink3);">'+tot.cov+' 只有份额数据</small>'
+        :(!tot.flowFull?'<br><small style="font-weight:400;color:var(--ink3);">净申购 '+tot.fcov+'/'+tot.total+' 只有数据</small>':''))+'</b></td>'+
       '<td class="num-cell">'+(tot.share!=null?fmt(tot.share,2):'—')+'</td>'+
       '<td class="num-cell">'+(tot.scale!=null?fmt(tot.scale,2):'—')+'</td>'+
-      '<td class="num-cell net-col '+cls(tot.flow)+'">'+(tot.flow!=null?(tot.full?'':'≈')+sgn(tot.flow,2):'—')+'</td></tr>';
+      '<td class="num-cell net-col '+cls(tot.flow)+'">'+(tot.flow!=null?(tot.flowFull?'':'≈')+sgn(tot.flow,2):'—')+'</td></tr>';
     html+='</tbody></table>';
     var wrap=document.getElementById('indexTable');
     if(wrap) wrap.outerHTML=html; else document.querySelector('.wrap').insertAdjacentHTML('beforeend', html);
