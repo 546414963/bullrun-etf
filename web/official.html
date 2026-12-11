@@ -193,6 +193,7 @@
         <span class="lab">异常强度阈值（滚动日均净申购，亿元/日）</span>
         <input type="number" id="segThreshold" value="80" min="30" max="500" step="10">
         <button type="button" id="segRecalc">重新识别</button>
+        <span class="lab" style="margin-left:auto;">按全历史识别，缩放图表不影响区间起止与净额</span>
       </div>
       <table class="data-table" id="stageTable"></table>
     </div>
@@ -202,7 +203,7 @@
 
 <script src="echarts.min.js"></script>
 <script src="data_etf_official.js?v=5"></script>
-<script src="official-app.js?v=24"></script>
+<script src="official-app.js?v=25"></script>
 <script src="panel-fold.js"></script>
 <script src="nav.js"></script>
 </body>

@@ -54,19 +54,22 @@
   }
 
   /* ========== 合计口径（表格合计行与顶部摘要卡共用，保证数字一致） ==========
-     份额：TOTAL.share；规模：∑(份额×收盘价)；净申购：∑flow */
+     份额：TOTAL.share；规模：∑(份额×收盘价)；净申购：∑flow
+     覆盖不全（深市缺快照）时份额/规模留空：份额是存量，少一只就会把合计拉低约 800 亿 */
   function computeTotals(d){
     var totShare=TOTAL.reduce(function(s,r){ return r.date===d?r.share:s; }, null);
-    var totScale=0, totFlow=0, hasAny=false;
+    var totScale=0, totFlow=0, hasFlow=false, cov=0;
     Object.keys(SERIES).forEach(function(c){
       if(c==='TOTAL') return;
       var s=SHARE[c]&&SHARE[c][d]; var cl=CLOSE[c]&&CLOSE[c][d]; var f=FLOW[c]&&FLOW[c][d];
-      if(s!=null&&cl!=null){ totScale+=s*cl; hasAny=true; }
-      if(f!=null){ totFlow+=f; hasAny=true; }
+      if(s!=null){ cov++; if(cl!=null) totScale+=s*cl; }
+      if(f!=null){ totFlow+=f; hasFlow=true; }
     });
-    return {share:totShare,
-      scale:hasAny?Math.round(totScale*100)/100:null,
-      flow:hasAny?Math.round(totFlow*100)/100:null};
+    var full=(cov===C.codes.length);
+    return {share: full?totShare:null,
+      scale: full?Math.round(totScale*100)/100:null,
+      flow: hasFlow?Math.round(totFlow*100)/100:null,
+      cov:cov, total:C.codes.length, full:full};
   }
 
   /* ========== 顶部合计摘要卡（随悬停日期联动） ========== */
@@ -75,14 +78,14 @@
     var cnt=document.getElementById('sumCount');
     if(cnt) cnt.textContent=C.codes.length;
     var dt=document.getElementById('sumDate');
-    if(dt) dt.textContent='截至 '+d+(hoverDate?' · 鼠标悬停':'');
+    if(dt) dt.textContent='截至 '+d+(t.full?'':' · '+t.cov+'/'+t.total+' 只有份额')+(hoverDate?' · 鼠标悬停':'');
     var s=document.getElementById('sumShare');
     if(s) s.textContent=t.share!=null?fmt(t.share,2):'—';
     var sc=document.getElementById('sumScale');
     if(sc) sc.textContent=t.scale!=null?fmt(t.scale,2):'—';
     var f=document.getElementById('sumFlow');
     if(f){
-      f.textContent=t.flow!=null?sgn(t.flow,2):'—';
+      f.textContent=t.flow!=null?(t.full?'':'≈')+sgn(t.flow,2):'—';
       f.className='sum-val '+(t.flow>0?'c-up':t.flow<0?'c-down':'');
     }
   }
@@ -118,10 +121,11 @@
 
     /* 合计行：与顶部摘要卡共用 computeTotals，数字必然一致 */
     var tot=computeTotals(d);
-    html+='<tr class="total-row"><td><b>合计</b></td><td><b>'+C.codes.length+' 只宽基 ETF</b></td>'+
+    html+='<tr class="total-row"><td><b>合计</b></td><td><b>'+C.codes.length+' 只宽基 ETF'+
+      (tot.full?'':'<br><small style="font-weight:400;color:var(--ink3);">'+tot.cov+' 只有份额数据</small>')+'</b></td>'+
       '<td class="num-cell">'+(tot.share!=null?fmt(tot.share,2):'—')+'</td>'+
       '<td class="num-cell">'+(tot.scale!=null?fmt(tot.scale,2):'—')+'</td>'+
-      '<td class="num-cell net-col '+cls(tot.flow)+'">'+(tot.flow!=null?sgn(tot.flow,2):'—')+'</td></tr>';
+      '<td class="num-cell net-col '+cls(tot.flow)+'">'+(tot.flow!=null?(tot.full?'':'≈')+sgn(tot.flow,2):'—')+'</td></tr>';
     html+='</tbody></table>';
     var wrap=document.getElementById('indexTable');
     if(wrap) wrap.outerHTML=html; else document.querySelector('.wrap').insertAdjacentHTML('beforeend', html);
@@ -199,18 +203,33 @@
     return chartRows.slice(i0, Math.max(i1+1,1));
   }
 
+  /* 异常区间固定用全历史识别一次（结果只随阈值变，不随缩放/区间按钮变）：
+     ① 10 日均线需要视野左侧的历史，否则窗口开头 9 天永远判不出来；
+     ② 若按视野识别，同一段行情会因缩放被截短，起点和净额都对不上。 */
+  var segThr=null, segList=[];
+  function allSegments(thr){
+    if(segThr===thr) return segList;
+    segThr=thr; segList=detectSegments(TOTAL, thr);
+    return segList;
+  }
+
   function drawAreaBands(){
     var rows=visibleRows();
     if(!rows.length) return;
     var W=chart.getWidth(), H=chart.getHeight(), L=58, R=18, T=18, B=38;
     var thr=+document.getElementById('segThreshold').value||80;
-    var bands=detectSegments(rows, thr);
+    var bands=allSegments(thr);
     var Wgrid=W-L-R, Hgrid=H-T-B;
-    var maxAbs=Math.max.apply(null, rows.map(function(r){ return Math.abs(r.flow||0); }))||1;
+    var d0=rows[0].date, d1=rows[rows.length-1].date, pos={};
+    rows.forEach(function(r,i){ pos[r.date]=i; });
     var items=[];
     bands.forEach(function(b){
-      var x0=L+Wgrid*(b.idx0/(rows.length-1||1));
-      var x1=L+Wgrid*(b.idx1/(rows.length-1||1));
+      if(b.endDate<d0 || b.startDate>d1) return;      /* 整段在视野外 */
+      var i0=pos[b.startDate], i1=pos[b.endDate];
+      if(i0==null) i0=0;                              /* 段起点在视野左侧：色带贴边 */
+      if(i1==null) i1=rows.length-1;                  /* 段终点在视野右侧 */
+      var x0=L+Wgrid*(i0/(rows.length-1||1));
+      var x1=L+Wgrid*(i1/(rows.length-1||1));
       var col=b.dir>0?'rgba(217,75,58,.07)':'rgba(58,168,120,.07)';
       items.push({type:'rect',x:x0,y:T,shape:{width:x1-x0,height:Hgrid},
         style:{fill:col,stroke:'transparent'}});
@@ -305,9 +324,12 @@
   }
 
   function renderSegments(){
-    var rows=visibleRows();
     var thr=+document.getElementById('segThreshold').value||80;
-    var segs=detectSegments(rows, thr);
+    var all=allSegments(thr);
+    var vis=visibleRows();
+    var d0=vis.length?vis[0].date:'', d1=vis.length?vis[vis.length-1].date:'';
+    /* 只展示与当前视野有交集的段；段本身的起止日期与净额始终取全段，不随缩放截断 */
+    var segs=vis.length?all.filter(function(s){ return s.endDate>=d0 && s.startDate<=d1; }):all;
     document.getElementById('segCount').textContent='（共 '+segs.length+' 段）';
     var t=document.getElementById('stageTable');
     if(!t) return;
@@ -315,19 +337,19 @@
        之后再调整阈值时 getElementById 取不到 t，会直接抛错且表格永久消失 */
     var head='<thead><tr><th style="width:22%;">异常区间（单位：亿元）</th><th>方向</th><th>交易日</th><th>净额</th><th>日均净额</th><th>累计流入</th><th>累计流出</th><th>单日峰值</th></tr></thead>';
     if(!segs.length){
-      t.innerHTML=head+'<tbody><tr><td colspan="8" style="text-align:center;color:#93a0b0;font-weight:400;">当前视野下未检测到异常区间，调整阈值或时间范围后重新识别。</td></tr></tbody>';
+      t.innerHTML=head+'<tbody><tr><td colspan="8" style="text-align:center;color:#93a0b0;font-weight:400;">当前区间未检测到异常区间，可调整阈值或切换时间范围。</td></tr></tbody>';
       return;
     }
     var html=head+'<tbody>';
     segs.forEach(function(s){
-      var sub=rows.slice(s.idx0, s.idx1+1);
+      var sub=TOTAL.slice(s.idx0, s.idx1+1);
       var tradeDays=sub.length;
       var net=sub.reduce(function(a,r){return a+(r.flow||0);},0);
       var avg=net/tradeDays;
       var inflow=sub.reduce(function(a,r){return a+Math.max(0,r.flow||0);},0);
       var outflow=sub.reduce(function(a,r){return a+Math.max(0,-(r.flow||0));},0);
       var peak=s.dir>0?Math.max.apply(null, sub.map(function(r){return r.flow||0;})):Math.min.apply(null, sub.map(function(r){return r.flow||0;}));
-      var ongoing = (s.endDate===rows[rows.length-1].date && rows[rows.length-1].share>0);
+      var ongoing = (s.endDate===(TOTAL[TOTAL.length-1]||{}).date);
       html+='<tr class="'+(s.dir>0?'seg-in':'seg-flow')+(ongoing?' ongoing':'')+'">'
         +'<td>'+s.startDate+' ~ '+s.endDate+'</td>'
         +'<td class="'+(s.dir>0?'c-up':'c-down')+'">'+(s.dir>0?'持续流入':'持续流出')+'</td>'

@@ -222,17 +222,20 @@ def main():
             for d, m in szse_shares.items():
                 if d >= START and code in m: shares_by_date[d] = m[code]
 
-        rows = []; prev = None
-        for d in dates:
+        rows = []; prev = None; prev_i = None
+        for i, d in enumerate(dates):
             sh = shares_by_date.get(d); cl = closes[code].get(d)
-            chg = None if sh is None or prev is None else round(sh - prev, 4)
-            flow = None
-            if chg is not None and cl is not None: flow = round(chg * cl, 4)
+            # 只有与"上一个有份额的交易日"紧邻时才算变化/净申购：
+            # 深交所份额只有当日快照，中间缺日若跨期相减，会把多日变化全记到一天，形成假尖峰
+            adjacent = (prev_i is not None and i - prev_i == 1)
+            chg = round(sh - prev, 4) if (sh is not None and prev is not None and adjacent) else None
+            flow = round(chg * cl, 4) if (chg is not None and cl is not None) else None
             rows.append({"date": d,
                         "share": round(sh, 4) if sh is not None else None,
                         "chg": chg, "flow": flow,
                         "close": round(cl, 4) if cl is not None else None, "pct": None})
-            if sh is not None: prev = sh
+            if sh is not None:
+                prev = sh; prev_i = i
 
         series[code] = rows
         valid_share = [r for r in rows if r["share"] is not None]
@@ -266,13 +269,20 @@ def main():
     for code in codes:
         for r in series[code]:
             d = r["date"]
-            tr = total_map.setdefault(d, {"date":d,"share":0.0,"chg":None,"flow":0.0,"close":None,"pct":None})
-            if r["share"] is not None: tr["share"] = round(tr["share"]+r["share"], 4)
+            tr = total_map.setdefault(d, {"date":d,"share":0.0,"chg":None,"flow":0.0,"close":None,"pct":None,"_cov":0})
+            if r["share"] is not None:
+                tr["share"] = round(tr["share"]+r["share"], 4)
+                tr["_cov"] += 1
             if r["flow"] is not None: tr["flow"] = round(tr["flow"]+r["flow"], 4)
+    for tr in total_map.values():
+        # 份额是存量：少一只就会把合计拉低一大截（深市缺快照时约少 800 亿），
+        # 所以覆盖不全的日期宁可留空，也不输出偏小的假合计
+        if tr.pop("_cov") < len(codes):
+            tr["share"] = None
     total_rows = [total_map[d] for d in dates if d in total_map]
     series["TOTAL"] = total_rows
     # 找最后一个有效行（share > 0）
-    valid_total = [r for r in total_rows if r.get("share", 0) > 0]
+    valid_total = [r for r in total_rows if (r.get("share") or 0) > 0]
     if valid_total:
         last_t = valid_total[-1]
         prev_t = valid_total[-2] if len(valid_total) >= 2 else {}
@@ -292,9 +302,9 @@ def main():
         codes_except_total = [c for c in codes]
         # 每年每月聚合
         # 年份倒序：最新年份在最上面（原为升序，最新一年的数据被压在 50 多行表格底部）
-        years = sorted(set(r["date"][:4] for r in series["TOTAL"] if r.get("share",0) > 0), reverse=True)
+        years = sorted(set(r["date"][:4] for r in series["TOTAL"] if (r.get("share") or 0) > 0), reverse=True)
         for y in years:
-            valid_this_year = [r for r in series["TOTAL"] if r["date"].startswith(y) and r.get("share",0) > 0]
+            valid_this_year = [r for r in series["TOTAL"] if r["date"].startswith(y) and (r.get("share") or 0) > 0]
             if not valid_this_year: continue
             # 年小计：年度首末份额差 = 年份额变化
             year_start = valid_this_year[0]; year_end = valid_this_year[-1]
@@ -342,7 +352,7 @@ def main():
         top3_scale = sum(s for _, s in fund_scales[:3])
         banner_stats["scaleTop3"] = round(top3_scale / total_scale * 100, 1) if total_scale else None
         # 近 1 月净流入
-        valid_all = [r for r in series["TOTAL"] if r.get("share",0) > 0]
+        valid_all = [r for r in series["TOTAL"] if (r.get("share") or 0) > 0]
         last30 = valid_all[-22:] if len(valid_all) >= 22 else valid_all
         banner_stats["flowMonth"] = round(sum(r.get("flow",0) for r in last30 if r.get("flow") is not None), 2)
         # 近一年份额变化
