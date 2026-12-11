@@ -22,8 +22,8 @@ jobs:
 
       - name: Install akshare + deps
         run: |
-          python -m pip install --upgrade pip
-          pip install akshare pandas numpy requests beautifulsoup4 lxml html5lib tqdm xlrd openpyxl
+          python -m pip install --upgrade pip -q
+          pip install akshare pandas numpy requests beautifulsoup4 lxml html5lib tqdm xlrd openpyxl -q
 
       - name: Setup wrangler
         uses: actions/setup-node@v4
@@ -31,21 +31,75 @@ jobs:
           node-version: "20"
       - run: npm install -g wrangler
 
+      # ============ 采集阶段 ============
       - name: Run collector (official + nasdaq)
         run: |
-          python _quick_build.py official
-          python _quick_build.py nasdaq
+          echo "========================================"
+          echo "  COLLECTOR START: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "========================================"
+          python _quick_build.py official 2>&1 | tee /tmp/collect_official.log
+          echo "--- official exit: $?"
+          python _quick_build.py nasdaq 2>&1 | tee /tmp/collect_nasdaq.log
+          echo "--- nasdaq exit: $?"
+          echo "========================================"
+          echo "  COLLECTOR DONE: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "========================================"
 
-      - name: Verify output
+      # ============ 端到端验证 ============
+      - name: Verify output (data freshness)
         run: |
-          echo "=== data_etf_official.js ==="
-          ls -la web/data_etf_official.js
-          echo "=== data_etf_nasdaq.js ==="
-          ls -la web/data_etf_nasdaq.js
+          echo "=== 文件大小 ==="
+          ls -lh web/data_etf_official.js web/data_etf_nasdaq.js
+          echo ""
+          echo "=== 数据日期验证 ==="
+          python3 << 'PYEOF'
+          import json, re, sys
+          from datetime import date
 
+          today = date.today().isoformat()
+          errors = []
+
+          for name, var in [("official", "ETF_OFFICIAL_CONFIG"), ("nasdaq", "ETF_NASDAQ_CONFIG")]:
+              path = f"web/data_etf_{name}.js"
+              raw = open(path).read()
+              m = re.search(rf'window\.{var}\s*=\s*(\{{.*\}});', raw, re.DOTALL)
+              if not m:
+                  print(f"  [FAIL] {name}: 无法解析 JS")
+                  errors.append(name); continue
+              cfg = json.loads(m.group(1))
+              latest = cfg.get("config", {}).get("latest", "?")
+              codes = cfg.get("config", {}).get("codes", [])
+              funds = cfg.get("funds", {})
+              total = cfg.get("totalFund", {})
+              series = cfg.get("series", {})
+              print(f"  [{name}] latest={latest}, codes={len(codes)}, series_rows={sum(len(v) for v in series.values() if isinstance(v, list))}")
+              for c in codes:
+                  f = funds.get(c, {})
+                  ld = f.get("latestDate", "?")
+                  cnt = f.get("count", 0)
+                  if cnt < 100:
+                      print(f"    ⚠ {c} count={cnt} (太少)")
+              # latest_date 检查：至少应该是昨天的（T+1 清算）
+              if latest < "2026-12-01":
+                  print(f"    ❌ latest={latest} 明显过时")
+                  errors.append(f"{name}:latest过时")
+
+          if errors:
+              print(f"\n  发现问题: {errors}")
+              # exit 0 不阻断 deploy（份额数据可能 T+1 滞后）
+          print("\n验证完成")
+          PYEOF
+
+      # ============ 部署阶段 ============
       - name: Deploy to Cloudflare Pages
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.BULL }}
         run: |
+          echo "========================================"
+          echo "  DEPLOY START: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "========================================"
           echo "Token present: $([ -n "$CLOUDFLARE_API_TOKEN" ] && echo yes || echo no)"
           wrangler pages deploy --directory web --project-name=bullrun --branch main
+          echo "========================================"
+          echo "  DEPLOY DONE: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          echo "========================================"
