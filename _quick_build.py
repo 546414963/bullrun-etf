@@ -111,52 +111,77 @@ def main():
     dates = trade_dates(START, end)
     print(f"=== {target} 组装 === 交易日 {len(dates)}: {dates[0]} ~ {dates[-1]}")
 
-    # SSE 份额：从当前 data_*.js 读（我们之前验证过和自采集一致）
-    # SSE 份额：优先读自建 CSV 缓存，没有则从 data JS 恢复
-    print("[份额] SSE 份额 ...")
-    sse_shares = {}
-    sse_csv = ROOT / "web" / "sse_shares_cache.csv"
-    if sse_csv.exists():
-        df_sse = pd.read_csv(sse_csv, dtype={"date": str, "code": str})
-        for _, r in df_sse.iterrows():
-            d = str(r["date"])[:10]
-            if START <= d <= end:
-                sse_shares.setdefault(d, {})[r["code"]] = float(r["share"]) / 1e8  # CSV 存原始份，转亿份
-        print(f"  从 CSV 读 {len(df_sse)} 行")
-    else:
-        # 从当前 data JS 恢复（兜底）
-        raw = OUT.read_text(encoding="utf-8")
-        m = re.search(rf"window\.{VAR}\s*=\s*(\{{.*\}});", raw, re.DOTALL)
-        if m:
-            old = json.loads(m.group(1))
-            for code in codes:
-                if exch_map[code] != "SSE": continue
-                for row in old.get("series", {}).get(code, []):
-                    if row.get("share") is not None:
-                        sse_shares.setdefault(row["date"], {})[code] = row["share"]
-            print(f"  从 JS 兜底恢复 {sum(len(v) for v in sse_shares.values())} 行")
-        else:
-            print("  ⚠ 无 SSE 份额数据源！")
+    # ============================================================
+    # 份额拉取（akshare 1.18.14+ 新接口，全实时、全历史）
+    # fund_etf_scale_sse(date=YYYYMMDD) → SSE 每日份额，支持历史
+    # fund_etf_scale_szse()             → SZSE 全部 ETF 当前份额（无日期参数）
+    # ============================================================
+    print("[份额] SSE 份额（akshare fund_etf_scale_sse）...")
+    sse_shares = {}  # {date: {code: 亿份}}
+    import time as _t
 
-    # SZSE 份额：从 CSV 读
-    print("[份额] 从 CSV 恢复 SZSE ...")
+    # 先从旧 JS 恢复历史份额（兜底用，避免全量重拉太慢）
+    raw = OUT.read_text(encoding="utf-8")
+    m_old = re.search(rf"window\.{VAR}\s*=\s*(\{{.*\}});", raw, re.DOTALL)
+    old_cfg = json.loads(m_old.group(1)) if m_old else None
+    if old_cfg:
+        for code in codes:
+            if exch_map[code] != "SSE": continue
+            for row in old_cfg.get("series", {}).get(code, []):
+                if row.get("share") is not None:
+                    sse_shares.setdefault(row["date"], {})[code] = row["share"]
+        print(f"  从旧 JS 恢复 SSE {sum(len(v) for v in sse_shares.values())} 行")
+
+    # 从最近 7 个交易日开始，逐日用新接口更新（只补缺口，不覆盖已有）
+    sse_codes = [c for c in codes if exch_map[c] == "SSE"]
+    recent_dates = dates[-14:]  # 最近 14 个交易日
+    for d in recent_dates:
+        d_str = d.replace("-", "")
+        try:
+            df_sse = ak.fund_etf_scale_sse(date=d_str)
+            if df_sse is None or df_sse.empty: continue
+            for _, r in df_sse.iterrows():
+                code = str(r["基金代码"]).zfill(6)
+                if code not in sse_codes: continue
+                existing = sse_shares.get(d, {}).get(code)
+                if existing is None:  # 只补缺口
+                    sse_shares.setdefault(d, {})[code] = float(r["基金份额"]) / 1e8
+            print(f"  {d}: SSE 拉取 {len(df_sse)} 只 ETF")
+        except Exception as e:
+            print(f"  {d}: SSE ERR {e}")
+        _t.sleep(0.5)
+
+    total_sse = sum(len(v) for v in sse_shares.values())
+    print(f"  SSE 总计 {total_sse} 行（历史+新增）")
+
+    # SZSE：当前最新份额（基金规模接口无日期参数）
+    print("[份额] SZSE 份额（akshare fund_etf_scale_szse）...")
     szse_shares = {}
-    szse_csv = ROOT / "_szse_shares_raw.csv"
-    if szse_csv.exists():
-        df = pd.read_csv(szse_csv, dtype={"日期": str, "基金代码": str})
-        for _, r in df.iterrows():
-            d = str(r["日期"])[:10]
-            if START <= d <= end:
-                szse_shares.setdefault(d, {})[r["基金代码"]] = float(r["基金份额"]) / 1e8
-        print(f"  SZSE {sum(len(v) for v in szse_shares.values())} 行")
-    else:
-        print("  ⚠ SZSE CSV 不存在，从 old JS 恢复")
-        if m:
-            for code in codes:
-                if exch_map[code] != "SZSE": continue
-                for row in old.get("series", {}).get(code, []):
-                    if row.get("share") is not None:
-                        szse_shares.setdefault(row["date"], {})[code] = row["share"]
+    szse_codes = [c for c in codes if exch_map[c] == "SZSE"]
+
+    # 先从旧 JS 恢复历史（兜底）
+    if old_cfg:
+        for code in szse_codes:
+            for row in old_cfg.get("series", {}).get(code, []):
+                if row.get("share") is not None:
+                    szse_shares.setdefault(row["date"], {})[code] = row["share"]
+        print(f"  从旧 JS 恢复 SZSE {sum(len(v) for v in szse_shares.values())} 行")
+
+    # 用新接口更新最近一天的份额
+    latest_szse_date = dates[-1]
+    try:
+        df_szse = ak.fund_etf_scale_szse()
+        if df_szse is not None and not df_szse.empty:
+            for _, r in df_szse.iterrows():
+                code = str(r["基金代码"]).zfill(6)
+                if code not in szse_codes: continue
+                szse_shares.setdefault(latest_szse_date, {})[code] = float(r["基金份额"]) / 1e8
+            print(f"  {latest_szse_date}: SZSE 新接口更新 {len([c for c in szse_codes if c in df_szse['基金代码'].values])} 只")
+    except Exception as e:
+        print(f"  SZSE ERR {e}")
+
+    total_szse = sum(len(v) for v in szse_shares.values())
+    print(f"  SZSE 总计 {total_szse} 行（历史+新增）")
 
     # 新浪价格
     print("[价格] 新浪源 ...")
