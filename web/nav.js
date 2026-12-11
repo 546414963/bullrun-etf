@@ -21,8 +21,8 @@
   };
 
   var NAV_CONFIG = [
-    {id:'etf',      label:'宽基指数ETF', color:'#8b7cff', icon:ICONS.etf, route:'etf.html',
-     match:['etf.html','dividend.html','csi500.html','chinext.html','official.html']},
+    {id:'etf',      label:'宽基指数ETF', color:'#8b7cff', icon:ICONS.etf, route:'official.html',
+     match:['official.html','etf.html','dividend.html','csi500.html','chinext.html']},
     {id:'nasdaq',   label:'纳指ETF', color:'#1fc7b0', icon:ICONS.nasdaq, route:'nasdaq.html',
      match:['nasdaq.html']},
     {id:'industry', label:'行业ETF', color:'#e0457b', icon:ICONS.industry, route:'industry_metal.html',
