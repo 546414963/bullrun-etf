@@ -2,7 +2,14 @@
 (function(){
   "use strict";
   var CFG=window.ETF_OFFICIAL_CONFIG;
-  if(!CFG){ console.error('官军资金监控数据未加载'); return; }
+  if(!CFG || !CFG.config || !CFG.series || !CFG.funds){
+    console.error('[official] 数据未加载：window.ETF_OFFICIAL_CONFIG 缺失（data_etf_official.js）');
+    var tipSub=document.getElementById('subtitle');
+    if(tipSub) tipSub.textContent='数据加载失败 · 请刷新页面重试';
+    var tipTable=document.getElementById('indexTable');
+    if(tipTable) tipTable.innerHTML='<tbody><tr><td style="padding:26px 10px;">数据文件加载失败，请刷新页面重试</td></tr></tbody>';
+    return;
+  }
   var C=CFG.config, SERIES=CFG.series, FUNDS=CFG.funds;
   var TOTAL=SERIES.TOTAL||[], IGS=C.indexGroups||[];
   var UP='#d93025', DOWN='#18a058';

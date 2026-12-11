@@ -5,9 +5,18 @@
 (function(){
   'use strict';
 
-  var FUNDS = window.ETF_NASDAQ_CONFIG.funds;
-  var SERIES = window.ETF_NASDAQ_CONFIG.series;
+  /* 数据文件（data_etf_nasdaq.js）加载失败时给出可见提示，避免整页空白、只在控制台报错 */
   var CFG = window.ETF_NASDAQ_CONFIG;
+  if(!CFG || !CFG.funds || !CFG.series){
+    console.error('[nasdaq] 数据未加载：window.ETF_NASDAQ_CONFIG 缺失（data_etf_nasdaq.js）');
+    var tipTable = document.getElementById('fundTable');
+    if(tipTable) tipTable.innerHTML = '<tbody><tr><td style="padding:26px 10px;">数据文件加载失败，请刷新页面重试</td></tr></tbody>';
+    var tipSub = document.getElementById('subtitle');
+    if(tipSub) tipSub.textContent = '数据加载失败 · 请刷新页面重试';
+    return;
+  }
+  var FUNDS = CFG.funds;
+  var SERIES = CFG.series;
 
   /* ====== 颜色（按规模排序） ====== */
   var COLORS = ['#c0392b','#3498db','#27ae60','#9b59b6','#e67e22','#1abc9c','#f39c12','#34495e'];
