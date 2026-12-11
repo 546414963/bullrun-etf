@@ -21,7 +21,7 @@
   var SEG={W:10, GAP:3, MINLEN:3, MINNET:1000, ABSMIN:60, EDGEGAP:2, WIN:3};
 
   document.getElementById('subtitle').textContent='交易所每日清算后份额 · 数据区间：'+C.start+' ~ '+C.latest+'（共 '+C.tradingDays+' 个交易日）';
-  var bm='10 只宽基 ETF · 最新 '+C.latest;
+  var bm=C.codes.length+' 只宽基 ETF · 最新 '+C.latest;
   document.getElementById('bannerMeta').textContent=bm;
 
   /* ========== activeDate：用 totalFund.latestDate（SSE 最新日），
@@ -106,6 +106,7 @@
   }
 
   function renderChart(){
+    hoverDate=null;   /* 换区间/换视野后旧悬停日期可能不在范围内，清掉避免表格全部显示 "—" */
     var rows=sliceDays(TOTAL, RANGES[cur]||null);
     chartRows=rows;
     var bigRows=rows.filter(function(r){ return pctByDate[r.date]!=null && pctByDate[r.date]<=-2; });
@@ -146,7 +147,8 @@
     var s=(dz.start||0)/100, e=(dz.end||100)/100;
     var i0=Math.floor(s*(rows.length-1)), i1=Math.ceil(e*(rows.length-1));
     var vis=rows.slice(i0,i1+1);
-    document.getElementById('offRange').textContent=vis[0]&&vis[0].date+' ~ '+vis[vis.length-1]&&vis[vis.length-1].date+' · 当前视野 '+vis.length+' 个交易日';
+    var vStart=vis.length?vis[0].date:'—', vEnd=vis.length?vis[vis.length-1].date:'—';
+    document.getElementById('offRange').textContent=vStart+' ~ '+vEnd+' · 当前视野 '+vis.length+' 个交易日';
     var cum=vis.reduce(function(a,r){return a+(r.flow||0);},0);
     var bigCnt=bigRows.filter(function(r){ var idx=rows.findIndex(function(x){return x.date===r.date;}); return idx>=i0&&idx<=i1; }).length;
     document.getElementById('offSignal').textContent='累计净申购 '+sgn(cum,2)+' 亿元，大跌 '+bigCnt+' 天（橙点标记）';
@@ -272,11 +274,16 @@
     var thr=+document.getElementById('segThreshold').value||80;
     var segs=detectSegments(rows, thr);
     document.getElementById('segCount').textContent='（共 '+segs.length+' 段）';
+    var t=document.getElementById('stageTable');
+    if(!t) return;
+    /* 始终复用同一个 <table> 元素：之前把 #stageTable 整体换成 <p>，
+       之后再调整阈值时 getElementById 取不到 t，会直接抛错且表格永久消失 */
+    var head='<thead><tr><th style="width:22%;">异常区间（单位：亿元）</th><th>方向</th><th>交易日</th><th>净额</th><th>日均净额</th><th>累计流入</th><th>累计流出</th><th>单日峰值</th></tr></thead>';
     if(!segs.length){
-      document.getElementById('stageTable').outerHTML='<p style="color:var(--ink3);font-size:12px;padding:8px 4px;">当前视野下未检测到异常区间，调整阈值或时间范围后重新识别。</p>';
+      t.innerHTML=head+'<tbody><tr><td colspan="8" style="text-align:center;color:#93a0b0;font-weight:400;">当前视野下未检测到异常区间，调整阈值或时间范围后重新识别。</td></tr></tbody>';
       return;
     }
-    var html='<table class="data-table"><thead><tr><th style="width:22%;">异常区间（单位：亿元）</th><th>方向</th><th>交易日</th><th>净额</th><th>日均净额</th><th>累计流入</th><th>累计流出</th><th>单日峰值</th></tr></thead><tbody>';
+    var html=head+'<tbody>';
     segs.forEach(function(s){
       var sub=rows.slice(s.idx0, s.idx1+1);
       var tradeDays=sub.length;
@@ -296,9 +303,8 @@
         +'<td>'+fmt(outflow,2)+'</td>'
         +'<td class="'+(peak>=0?'c-up':'c-down')+'">'+sgn(peak,2)+'</td></tr>';
     });
-    html+='</tbody></table>';
-    var t=document.getElementById('stageTable');
-    if(t) t.outerHTML=html;
+    html+='</tbody>';
+    t.innerHTML=html;
   }
 
   /* ========== 事件 ========== */
@@ -306,7 +312,7 @@
     b.addEventListener('click',function(e){
       e.stopPropagation();
       document.querySelectorAll('#offRanges button').forEach(function(x){x.classList.remove('on');});
-      b.classList.add('on'); cur=b.dataset.r; renderChart();
+      b.classList.add('on'); cur=b.dataset.r; hoverDate=null; renderChart();
     });
   });
   document.getElementById('segRecalc').addEventListener('click', renderSegments);
@@ -314,11 +320,15 @@
   var thrInput=document.getElementById('segThreshold');
   thrInput.addEventListener('input', renderSegments);
 
-  chart.on('dataZoom', function(){ drawAreaBands(); renderSegments(); });
+  chart.on('dataZoom', function(){ hoverDate=null; drawAreaBands(); renderSegments(); });
   chart.on('updateAxisPointer', function(p){
-    var d=p.axesInfo&&p.axesInfo[0]&&p.axesInfo[0].value;
-    if(d==null) return;
-    hoverDate=chartRows[d]?chartRows[d].date:null; renderTable();
+    var info=p&&p.axesInfo&&p.axesInfo[0];
+    if(!info) return;
+    var v=info.value;
+    /* category 轴可能给索引（数字）也可能给类目名（日期字符串），两种都要兼容 */
+    var row=(typeof v==='number')?chartRows[v]:chartRows.filter(function(r){return r.date===v;})[0];
+    /* 只有日期真的变了才重建表格，否则鼠标每移动一次都会整表重绘 */
+    if(row && row.date!==hoverDate){ hoverDate=row.date; renderTable(); }
   });
   /* 鼠标离开 chart 区域时，hoverDate 清空 → 显示最新数据（activeDate 兜底） */
   function resetHoverDate(){

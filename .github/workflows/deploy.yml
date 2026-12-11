@@ -36,6 +36,7 @@ jobs:
       # ============ 采集阶段 ============
       - name: Run collector (official + nasdaq)
         run: |
+          set -o pipefail   # 采集失败必须让本步骤失败，否则会拿旧数据继续部署
           echo "========================================"
           echo "  COLLECTOR START: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           echo "========================================"

@@ -5,42 +5,9 @@
 (function(){
   "use strict";
 
-  /* 百度统计埋点（线上专属）：仅 http(s) 环境注入，file:// 本地预览不加载，避免污染统计数据。
-     ID 来自百度统计后台「代码获取」的 hm.js?...；_hmt 为百度统计全局队列，保持官方异步写法。 */
-  var BAIDU_HM_ID='8774ed8a86c44039c4ff53edca485437';
-  if(/^https?:$/.test(location.protocol) && !window.__cycAnalyticsInjected){
-    window.__cycAnalyticsInjected=true;
-    window._hmt=window._hmt||[];
-    var hm=document.createElement('script');
-    hm.async=true;
-    hm.src='https://hm.baidu.com/hm.js?'+BAIDU_HM_ID;
-    var firstScript=document.getElementsByTagName('script')[0];
-    if(firstScript&&firstScript.parentNode) firstScript.parentNode.insertBefore(hm,firstScript);
-    else document.head.appendChild(hm);
-  }
-
-  var ICONS={
-    aluminum:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-      +'<path d="M4 8.6 12 4l8 4.6-8 4.5-8-4.5Z"/>'
-      +'<path d="m4 13.1 8 4.5 8-4.5"/>'
-      +'<path d="m4 17.5 8 4.5 8-4.5"/></svg>',
-    etf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-      +'<path d="M3 18.5h18"/>'
-      +'<path d="m4.5 14.5 4.7-5 3.5 2.8L20 5.5"/>'
-      +'<path d="M15.4 5.5H20V10"/></svg>',
-    nasdaq:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-      +'<circle cx="12" cy="12" r="8.5"/>'
-      +'<path d="M3.5 12h17"/>'
-      +'<path d="M12 3.5c2.3 2.4 3.4 5.3 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.3-3.4-8.5S9.7 5.9 12 3.5Z"/></svg>',
-    coal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-      +'<path d="M12 3 20 7.6v8.8L12 21l-8-4.6V7.6L12 3Z"/>'
-      +'<path d="m8.2 9.4 3.8-2.3 3.8 2.3L12 16.7l-3.8-7.3Z"/>'
-      +'<path d="m8.2 9.4 3.8 2 3.8-2"/></svg>',
-    industry:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-      +'<path d="M3 20.5h18"/>'
-      +'<path d="M4 20.5V10l5 3V10l5 3V6l6 3.5v11"/>'
-      +'<path d="M8 17h1M12 17h1M16 17h1"/></svg>'
-  };
+  /* 注：原站遗留的百度统计注入已移除。
+     原因：① 页面 CSP 为 script-src 'self'，外链脚本会被拦截并在控制台报错；
+           ② 该统计 ID 属于原站账号，会把本站访客数据上报到他人后台。 */
 
   /* 内嵌 SVG 图标（零外部资源依赖）。stroke="currentColor" 继承父级 var(--nav-item-color) 配色 */
   var ICONS={
@@ -60,7 +27,7 @@
      match:['nasdaq.html']},
     {id:'industry', label:'行业ETF', color:'#e0457b', icon:ICONS.industry, route:'industry_metal.html',
      match:['industry_metal.html','industry_power.html','industry_coal.html']},
-    {id:'aluminum', label:'电解铝', color:'#f59042', icon:ICONS.aluminum, route:'index.html',
+    {id:'aluminum', label:'电解铝', color:'#f59042', icon:ICONS.aluminum, route:'mysteel.html',
      match:['index.html','mysteel.html','smm.html','price.html','production.html','trade.html']},
     {id:'coal',     label:'煤黑子', color:'#8ea0b8', icon:ICONS.coal, route:'coal.html',
      match:['coal.html','shanxi.html','coal_output.html']},

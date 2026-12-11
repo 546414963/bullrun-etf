@@ -12,7 +12,7 @@
   /* ====== 颜色（按规模排序） ====== */
   var COLORS = ['#c0392b','#3498db','#27ae60','#9b59b6','#e67e22','#1abc9c','#f39c12','#34495e'];
   var fundCodes = Object.keys(FUNDS);
-  fundCodes.sort(function(a,b){ return (FUNDS[b].latestShare||0)-(FUNDS[a].latestShare||0); });
+  fundCodes.sort(function(a,b){ return (FUNDS[b].scale||0)-(FUNDS[a].scale||0); });
   var fundColors = {};
   fundCodes.forEach(function(c,i){ fundColors[c] = COLORS[i % COLORS.length]; });
 
@@ -21,12 +21,19 @@
   /* ====== Banner Meta ====== */
   function renderBanner(){
     var b = CFG.banner || {};
+    /* 数据里 banner 不带日期，回落到 config.latest（避免 banner 永远缺日期） */
+    var d = b.latestDate || (CFG.config && CFG.config.latest);
     var el = document.getElementById('bannerMeta'); if(!el) return;
     var h = '';
-    if(b.latestDate) h += b.latestDate;
+    if(d) h += d;
     if(b.totalShare!=null) h += ' · 份额 '+b.totalShare.toFixed(0)+'亿';
     if(b.totalScale!=null) h += ' · 规模 '+b.totalScale.toFixed(0)+'亿';
     el.textContent = h;
+    /* 标题里的 TOP3 占比改为按数据实时计算，避免硬编码过时 */
+    var t = document.getElementById('bannerTitle');
+    if(t && b.scaleTop3!=null){
+      t.textContent = '纳指 ETF · 规模前五（TOP3 占 '+b.scaleTop3.toFixed(1)+'%）';
+    }
   }
 
   /* ====== 主表 fundTable ====== */
@@ -91,11 +98,19 @@
   function renderMonthly(){
     var h = '<thead><tr><th>月份</th><th>交易日</th><th>份额起点</th><th>份额终点</th><th>份额变化</th><th>净流入(亿)</th><th>涨跌幅</th></tr></thead><tbody>';
     var mt = CFG.monthlyTable || [];
+    var curYear = null;
     mt.forEach(function(m){
       var isYear = (m.period||'').indexOf('▸')===0;
       var pctCls = m.chgPct!=null?(m.chgPct>0?'c-up':m.chgPct<0?'c-down':''):'';
-      h += '<tr class="'+(isYear?'year-row':'')+'">';
-      h += '<td><b>'+(m.period||'—')+'</b></td>';
+      if(isYear){
+        /* 年份行：去掉数据里的 ▸ 前缀，改用可点击的折叠箭头 */
+        curYear = (m.period||'').replace(/[▸\s]/g,'').slice(0,4) || null;
+        h += '<tr class="year-row" data-year="'+curYear+'">';
+        h += '<td><b><span class="caret">▾</span>'+(m.period||'').replace('▸','')+'</b></td>';
+      }else{
+        h += '<tr class="month-row" data-year="'+(curYear||'')+'">';
+        h += '<td><b>'+(m.period||'—')+'</b></td>';
+      }
       h += '<td>'+(m.days!=null?m.days:'—')+'</td>';
       h += '<td>'+(m.shareStart!=null?m.shareStart.toFixed(1):'—')+'</td>';
       h += '<td>'+(m.shareEnd!=null?m.shareEnd.toFixed(1):'—')+'</td>';
@@ -105,7 +120,21 @@
       h += '</tr>';
     });
     h += '</tbody>';
-    var el = document.getElementById('monthlyTable'); if(el) el.innerHTML = h;
+    var el = document.getElementById('monthlyTable'); if(!el) return;
+    el.innerHTML = h;
+    /* 年份行可折叠（CSS 已给 .year-row cursor:pointer，之前没有绑定逻辑，点了没反应） */
+    Array.prototype.forEach.call(el.querySelectorAll('.year-row'), function(tr){
+      tr.addEventListener('click', function(){
+        var y = tr.dataset.year;
+        var closed = tr.dataset.closed==='1';
+        tr.dataset.closed = closed ? '0' : '1';
+        var caret = tr.querySelector('.caret');
+        if(caret) caret.textContent = closed ? '▾' : '▸';
+        Array.prototype.forEach.call(el.querySelectorAll('.month-row'), function(mr){
+          if(mr.dataset.year===y) mr.style.display = closed ? '' : 'none';
+        });
+      });
+    });
   }
 
   /* ====== 溢价率基金 Chips ====== */
@@ -121,7 +150,9 @@
 
   function renderPremChips(){
     var el = document.getElementById('premChips'); if(!el) return;
-    var curFund = fundCodes[0];
+    /* 默认选中规模最大那只：标题里的基金名同步成数据值，不再依赖 HTML 里写死的名字 */
+    var nameEl0 = document.getElementById('premFundName');
+    if(nameEl0 && FUNDS[fundCodes[0]]) nameEl0.textContent = '（'+FUNDS[fundCodes[0]].name+'）';
     var h = '';
     fundCodes.forEach(function(c,i){
       var nm = FUNDS[c] ? FUNDS[c].name : c;
@@ -129,7 +160,9 @@
     });
     el.innerHTML = h;
     el.querySelectorAll('span').forEach(function(span){
-      span.addEventListener('click', function(){
+      span.addEventListener('click', function(ev){
+        /* 标题行现在是可折叠的 .fold-head，点 chip 必须阻止冒泡，否则会顺带收起面板 */
+        ev.stopPropagation();
         el.querySelectorAll('span').forEach(function(s){s.classList.remove('on');});
         span.classList.add('on');
         var code = span.dataset.code;
@@ -199,7 +232,9 @@
 
     chartMain.setOption({
       animation:false,
-      legend:{data:fundCodes.map(function(c){return (FUNDS[c]&&FUNDS[c].name)||c;}), selected:buildSelected(true), show:false, top:22},
+      /* 合计份额是多线对比图：图例必须显示且默认全部打开，
+         否则只画规模最大一只，跟下方「显示 5/5 只基金」自相矛盾 */
+      legend:{data:fundCodes.map(function(c){return (FUNDS[c]&&FUNDS[c].name)||c;}), selected:buildSelected(false), show:true, top:22},
       grid:{left:60,right:20,top:58,bottom:40,containLabel:true},
       tooltip:{trigger:'axis', axisPointer:{type:'cross'},
         backgroundColor:'rgba(255,255,255,0.98)', borderColor:'rgb(224,229,236)',
@@ -224,7 +259,7 @@
       series: series
     }, false);
     /* 单独设置 selected（notMerge 会清空 legend.selected） */
-    chartMain.setOption({legend:{selected:buildSelected(true)}});
+    chartMain.setOption({legend:{selected:buildSelected(false)}});
 
     /* zoom-info */
     var info = document.getElementById('rangeInfo');
@@ -348,12 +383,6 @@
       b.classList.add('on'); curFlowRange = b.dataset.r; renderFlows();
     });
   });
-  /* premChips 也在 fold-head 里，点击要 stop */
-  document.addEventListener('click', function(e){
-    var chip = e.target.closest('#premChips');
-    if(chip) e.stopPropagation();
-  });
-
   /* ====== Init ====== */
   renderBanner();
   renderTable();

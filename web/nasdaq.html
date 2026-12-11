@@ -102,18 +102,18 @@
   </header>
 
   <div class="banner">
-    <h2>纳指 ETF · 规模前五（占比 67.6%）</h2>
+    <h2 id="bannerTitle">纳指 ETF · 规模前五</h2>
     <span class="meta" id="bannerMeta">—</span>
   </div>
 
   <table class="fund-table" id="fundTable"></table>
 
   <div class="panel" style="margin-top:16px;">
-    <h2 id="premHeader" style="cursor:pointer;user-select:none;">
-      <span class="caret" id="premCaret" style="display:inline-block;width:14px;color:#93a0b0;">▾</span>每日溢价率 — <span class="hl" id="premFundName">（广发）</span>
+    <h2 id="premHeader" class="fold-head">
+      <span class="fold-caret" id="premCaret">▾</span>每日溢价率 — <span class="hl" id="premFundName">（广发）</span>
       <span class="legend-inline" id="premChips"></span>
     </h2>
-    <div id="premBody">
+    <div id="premBody" class="fold-body">
       <div id="chartPremium" class="chart chart-sm"></div>
       <div class="zoom-info"><span class="range">溢价率 = 收盘价 ÷ 单位净值 − 1，QDII 净值滞后 1-2 个交易日属正常</span></div>
     </div>
@@ -160,7 +160,7 @@
 
 <script src="echarts.min.js"></script>
 <script src="data_etf_nasdaq.js?v=6"></script>
-<script src="etf-app.js?v=32"></script>
+<script src="etf-app.js?v=33"></script>
 <script src="panel-fold.js"></script>
 <script src="nav.js"></script>
 </body>

@@ -26,3 +26,7 @@ node_modules/
 _trigger.py
 _verify_*.py
 _test_*.py
+
+# 本地参考资料（原站备份 / 原始数据缓存，不部署、不入库）
+_ref/
+*.csv

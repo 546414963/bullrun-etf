@@ -291,7 +291,8 @@ def main():
         monthly = []
         codes_except_total = [c for c in codes]
         # 每年每月聚合
-        years = sorted(set(r["date"][:4] for r in series["TOTAL"] if r.get("share",0) > 0))
+        # 年份倒序：最新年份在最上面（原为升序，最新一年的数据被压在 50 多行表格底部）
+        years = sorted(set(r["date"][:4] for r in series["TOTAL"] if r.get("share",0) > 0), reverse=True)
         for y in years:
             valid_this_year = [r for r in series["TOTAL"] if r["date"].startswith(y) and r.get("share",0) > 0]
             if not valid_this_year: continue
