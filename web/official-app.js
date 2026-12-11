@@ -177,7 +177,8 @@
         fillerColor:'rgba(192,57,43,.12)',handleSize:'187.5%',
         handleStyle:{color:'#c0392b',borderColor:'#a93226'},moveHandleStyle:{color:'#c0392b'},
         moveHandleSize:5,brushSelect:false,showDataShadow:false,start:0,end:100}],
-      series:[{type:'bar',barMaxWidth:16,
+      series:[{id:'flow',type:'bar',barMaxWidth:16,
+        markArea:markAreaOption(),
         data:rows.map(function(r){ return {value:r.flow==null?0:r.flow,date:r.date,big:pctByDate[r.date]!=null&&pctByDate[r.date]<=-2,
           itemStyle:{color:(r.flow||0)>0?UP:(r.flow||0)<0?DOWN:'#c7ced8'}}; }),
         markPoint:{symbol:'circle',symbolSize:7,silent:true,label:{show:false},
@@ -194,7 +195,6 @@
     var cum=vis.reduce(function(a,r){return a+(r.flow||0);},0);
     var bigCnt=bigRows.filter(function(r){ var idx=rows.findIndex(function(x){return x.date===r.date;}); return idx>=i0&&idx<=i1; }).length;
     document.getElementById('offSignal').textContent='累计净申购 '+sgn(cum,2)+' 亿元，大跌 '+bigCnt+' 天（橙点标记）';
-    drawAreaBands();
     renderSegments();
   }
 
@@ -216,55 +216,36 @@
     return segList;
   }
 
-  /* 取真实绘图区矩形。grid 配了 containLabel:true，left/right 表示"含坐标轴标签"的外边界，
-     实际绘图区要再让出 y 轴标签宽度（约 40px）；直接用 58/18 手算会让色带整体偏左。 */
-  function gridRect(){
-    try{
-      var cs=chart.getModel().getComponent('grid').coordinateSystem;
-      var r=cs.getRect();
-      if(r && r.width>0 && r.height>0) return r;
-    }catch(e){}
-    return {x:0,y:0,width:chart.getWidth(),height:chart.getHeight()};
+  /* 异常区间色带改用 series.markArea：坐标由 ECharts 自己算，天然跟随缩放与窗口变化，
+     不再手算像素（graphic 方案在 containLabel + boundaryGap 下会整体偏移，且不会随重算刷新）。 */
+  function bandColor(dir){ return dir>0?'rgba(217,75,58,.07)':'rgba(58,168,120,.07)'; }
+
+  /* 只保留与当前时间区间有交集的段，端点夹到区间首尾，避免 markArea 拿到不存在的类目值 */
+  function currentBands(){
+    var thr=+document.getElementById('segThreshold').value||80;
+    var segs=allSegments(thr);
+    if(!chartRows.length) return [];
+    var d0=chartRows[0].date, d1=chartRows[chartRows.length-1].date, out=[];
+    segs.forEach(function(s){
+      if(s.endDate<d0 || s.startDate>d1) return;
+      out.push({dir:s.dir,
+        start:s.startDate<d0?d0:s.startDate,
+        end:s.endDate>d1?d1:s.endDate});
+    });
+    return out;
   }
 
-  function drawAreaBands(){
-    var rows=visibleRows();
-    if(!rows.length) return;
-    var thr=+document.getElementById('segThreshold').value||80;
-    var bands=allSegments(thr);
-    var rect=gridRect();
-    var xMin=rect.x, xMax=rect.x+rect.width;
-    /* 半个类目宽：让色带正好盖住首尾柱子的外边缘，而不是停在柱子中心 */
-    var half=rows.length>1?(rect.width/rows.length)/2:0;
-
-    /* 类目索引 → 像素，交给 ECharts 换算（会自动考虑 dataZoom 与 boundaryGap），
-       不再用 i/(n-1) 手算：柱状图 boundaryGap 默认 true，类目中心是 (i+0.5)/n */
-    var idx={};
-    chartRows.forEach(function(r,i){ idx[r.date]=i; });
-    function px(date){
-      var i=idx[date];
-      if(i==null) return null;
-      var v=chart.convertToPixel({xAxisIndex:0}, i);
-      return (v==null||isNaN(v))?null:v;
-    }
-
-    var items=[];
-    bands.forEach(function(b){
-      if(b.endDate<rows[0].date || b.startDate>rows[rows.length-1].date) return;  /* 整段在视野外 */
-      var p0=px(b.startDate), p1=px(b.endDate);
-      if(p0==null||p1==null) return;
-      /* 段可能跨出视野：夹到绘图区边界 */
-      var x0=Math.max(xMin, p0-half);
-      var x1=Math.min(xMax, p1+half);
-      if(x1<=x0) return;
-      var col=b.dir>0?'rgba(217,75,58,.07)':'rgba(58,168,120,.07)';
-      /* silent:true 必须给：graphic 默认会参与命中测试，色带盖在柱子上会挡住 hover，
-         导致鼠标落在区间色带内时 tooltip 不显示（柱子上移入色带即无净申购金额） */
-      items.push({type:'rect',x:x0,y:rect.y,z:1,silent:true,
-        shape:{width:x1-x0,height:rect.height},
-        style:{fill:col,stroke:'transparent'}});
+  function markAreaOption(){
+    var data=currentBands().map(function(b){
+      return [{xAxis:b.start, itemStyle:{color:bandColor(b.dir)}}, {xAxis:b.end}];
     });
-    chart.setOption({graphic:items}, {replaceMerge:['graphic']});
+    /* silent:true 让色带不参与鼠标命中，保证柱子 tooltip 正常 */
+    return {silent:true, itemStyle:{color:'transparent'}, data:data};
+  }
+
+  /* 只更新色带，不动 series 数据 */
+  function updateMarkArea(){
+    chart.setOption({series:[{id:'flow', markArea:markAreaOption()}]});
   }
 
   /* ====== 异常区间识别（抄原站完整算法：10日均 + 端点确认 + extendEdge） ====== */
@@ -402,16 +383,16 @@
       b.classList.add('on'); cur=b.dataset.r; hoverDate=null; renderChart();
     });
   });
-  /* 阈值变化后的完整重算：色带 + 表格必须一起刷新。
+  /* 阈值变化后的完整重算：表格 + 色带一起刷新。
      之前按钮只绑了 renderSegments，改阈值后表格变了而图上色带不动，看起来"点了没反应"。 */
-  function recalcSegments(){ drawAreaBands(); renderSegments(); }
+  function recalcSegments(){ renderSegments(); updateMarkArea(); }
 
   document.getElementById('segRecalc').addEventListener('click', recalcSegments);
   /* 阈值输入框实时重算 */
   var thrInput=document.getElementById('segThreshold');
   thrInput.addEventListener('input', recalcSegments);
 
-  chart.on('dataZoom', function(){ hoverDate=null; recalcSegments(); });
+  chart.on('dataZoom', function(){ hoverDate=null; renderSegments(); });
   chart.on('updateAxisPointer', function(p){
     var info=p&&p.axesInfo&&p.axesInfo[0];
     if(!info) return;
@@ -427,13 +408,8 @@
   }
   chart.getZr().on('globalout', resetHoverDate);
   document.getElementById('chartOfficial').addEventListener('mouseleave', resetHoverDate);
-  /* 窗口/导航栏宽度变化后，graphic 色带不会跟着 ECharts 自己重排，需要按新绘图区重画 */
-  var rzTimer=null;
-  window.addEventListener('resize', function(){
-    chart.resize();
-    clearTimeout(rzTimer);
-    rzTimer=setTimeout(drawAreaBands, 60);
-  });
+  /* markArea 由 ECharts 自行布局，窗口变化只需 resize，不必手工重画色带 */
+  window.addEventListener('resize', function(){ chart.resize(); });
 
   renderChart(); renderTable(); renderSegments();
 })();
