@@ -402,12 +402,16 @@
       b.classList.add('on'); cur=b.dataset.r; hoverDate=null; renderChart();
     });
   });
-  document.getElementById('segRecalc').addEventListener('click', renderSegments);
+  /* 阈值变化后的完整重算：色带 + 表格必须一起刷新。
+     之前按钮只绑了 renderSegments，改阈值后表格变了而图上色带不动，看起来"点了没反应"。 */
+  function recalcSegments(){ drawAreaBands(); renderSegments(); }
+
+  document.getElementById('segRecalc').addEventListener('click', recalcSegments);
   /* 阈值输入框实时重算 */
   var thrInput=document.getElementById('segThreshold');
-  thrInput.addEventListener('input', renderSegments);
+  thrInput.addEventListener('input', recalcSegments);
 
-  chart.on('dataZoom', function(){ hoverDate=null; drawAreaBands(); renderSegments(); });
+  chart.on('dataZoom', function(){ hoverDate=null; recalcSegments(); });
   chart.on('updateAxisPointer', function(p){
     var info=p&&p.axesInfo&&p.axesInfo[0];
     if(!info) return;
@@ -423,7 +427,13 @@
   }
   chart.getZr().on('globalout', resetHoverDate);
   document.getElementById('chartOfficial').addEventListener('mouseleave', resetHoverDate);
-  window.addEventListener('resize', function(){ chart.resize(); });
+  /* 窗口/导航栏宽度变化后，graphic 色带不会跟着 ECharts 自己重排，需要按新绘图区重画 */
+  var rzTimer=null;
+  window.addEventListener('resize', function(){
+    chart.resize();
+    clearTimeout(rzTimer);
+    rzTimer=setTimeout(drawAreaBands, 60);
+  });
 
   renderChart(); renderTable(); renderSegments();
 })();
