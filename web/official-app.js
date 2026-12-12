@@ -24,8 +24,6 @@
   var RANGES={'6m':180,'1y':365,'2y':730,'all':null};
   var cur='1y';  /* 默认近一年（与原站一致） */
   var hoverDate=null;
-  /* 异常区间识别参数（抄原站：10日均 + 端点确认 + 边缘扩展） */
-  var SEG={W:10, GAP:3, MINLEN:3, MINNET:1000, ABSMIN:60, EDGEGAP:2, WIN:3};
 
   document.getElementById('subtitle').textContent='交易所每日清算后份额 · 数据区间：'+C.start+' ~ '+C.latest+'（共 '+C.tradingDays+' 个交易日）';
   var bm=C.codes.length+' 只宽基 ETF · 最新 '+C.latest;
@@ -209,11 +207,19 @@
   /* 异常区间固定用全历史识别一次（结果只随阈值变，不随缩放/区间按钮变）：
      ① 10 日均线需要视野左侧的历史，否则窗口开头 9 天永远判不出来；
      ② 若按视野识别，同一段行情会因缩放被截短，起点和净额都对不上。 */
-  var segThr=null, segList=[];
+  /* 异常区间已在采集端算好（data 里的 segments，按阈值分档），前端只按输入阈值取最近档，
+     不再自己识别：避免缩放/切换区间改变结果，也避免前端算法与后端口径不一致。 */
+  var SEGMAP=CFG.segments||{};
+  var SEGKEYS=Object.keys(SEGMAP).map(Number).sort(function(a,b){return a-b;});
+  function nearestThr(thr){
+    if(!SEGKEYS.length) return null;
+    var best=SEGKEYS[0], bd=Math.abs(thr-best);
+    SEGKEYS.forEach(function(k){ var d=Math.abs(thr-k); if(d<bd){ bd=d; best=k; } });
+    return best;
+  }
   function allSegments(thr){
-    if(segThr===thr) return segList;
-    segThr=thr; segList=detectSegments(TOTAL, thr);
-    return segList;
+    var k=nearestThr(thr);
+    return k==null?[]:(SEGMAP[String(k)]||[]);
   }
 
   /* 异常区间色带改用 series.markArea：坐标由 ECharts 自己算，天然跟随缩放与窗口变化，
@@ -253,91 +259,6 @@
     chart.setOption({series:[{id:'flow', markArea:markAreaOption()}]});
   }
 
-  /* ====== 异常区间识别（抄原站完整算法：10日均 + 端点确认 + extendEdge） ====== */
-  function detectSegments(rows, T){
-    var n=rows.length, f=rows.map(function(r){return r.flow||0;});
-    if(n<SEG.W+SEG.MINLEN) return [];
-    /* 1) 算 N 日滚动均值 ma */
-    var ma=new Array(n), i, k;
-    for(i=0;i<n;i++){
-      if(i+1<SEG.W){ ma[i]=null; continue; }
-      var acc=0; for(k=i-SEG.W+1;k<=i;k++) acc+=f[k];
-      ma[i]=acc/SEG.W;
-    }
-    /* 2) 滚动均值映射为状态 st */
-    var st=new Array(n).fill(0);
-    for(i=0;i<n;i++){
-      if(ma[i]==null) continue;
-      if(ma[i]>=T) st[i]=1; else if(ma[i]<=-T) st[i]=-1;
-    }
-    /* 3) 同态相邻聚段，允许中间 ≤GAP 个平静日不断 */
-    var raw=[]; i=0;
-    while(i<n){
-      if(st[i]===0){ i++; continue; }
-      var d0=st[i], start=i, last=i, j=i+1;
-      while(j<n){
-        if(st[j]===d0){ last=j; j++; }
-        else if(st[j]===0 && j-last<=SEG.GAP){ j++; }
-        else break;
-      }
-      if(last-start+1>=SEG.MINLEN) raw.push([start,last,d0]);
-      i=Math.max(j,last+1);
-    }
-    /* 端点确认：同向、当日与相邻日均 ≥60 亿，且 3 日累计 ≥3×阈值 */
-    function enough(k,dir,leftward){
-      if(k<0||k>=n||Math.abs(f[k])<SEG.ABSMIN||((f[k]>0)!==dir)) return false;
-      var near=leftward?k+1:k-1;
-      if(near<0||near>=n||Math.abs(f[near])<SEG.ABSMIN||((f[near]>0)!==dir)) return false;
-      var acc=0, t;
-      for(t=leftward?k:k-SEG.WIN+1;t<=(leftward?k+SEG.WIN-1:k);t++){
-        if(t<0||t>=n) return false;
-        acc+=f[t];
-      }
-      return ((acc>0)===dir) && Math.abs(acc)>=SEG.WIN*T;
-    }
-    function avgOk(idx,dir){
-      if(!idx.length) return false;
-      var s=0; for(var t=0;t<idx.length;t++) s+=f[idx[t]];
-      return (s>0)===dir && Math.abs(s)/idx.length>=T*0.5;
-    }
-    function extendEdge(a,b,dir,leftward){
-      var edge=leftward?a:b, k=leftward?edge-1:edge+1, miss=0, buf=[];
-      while(leftward?k>=0:k<n){
-        if(enough(k,dir,leftward)){
-          if(leftward) buf.unshift(k); else buf.push(k);
-          if(!avgOk([edge].concat(buf),dir)) break;
-          edge=k; buf=[]; miss=0;
-        }else{
-          miss++; if(miss>SEG.EDGEGAP) break;
-          if(leftward) buf.unshift(k); else buf.push(k);
-        }
-        k+=leftward?-1:1;
-      }
-      return edge;
-    }
-    /* 4) 端点确认 + 扩展 + 累计净额校验 */
-    var segs=[];
-    raw.forEach(function(sg){
-      var a=sg[0], b=sg[1], d0=sg[2], dir=d0>0;
-      while(a<=b && !enough(a,dir,true)) a++;
-      while(b>=a && !enough(b,dir,false)) b--;
-      if(b-a+1<SEG.MINLEN) return;
-      a=extendEdge(a,b,dir,true);
-      b=extendEdge(a,b,dir,false);
-      var inflow=0, outflow=0, peak=0;
-      for(k=a;k<=b;k++){
-        if(f[k]>0) inflow+=f[k]; else outflow-=f[k];
-        if(Math.abs(f[k])>Math.abs(peak)) peak=f[k];
-      }
-      var net=inflow-outflow;
-      if((net>0)!==dir || Math.abs(net)<SEG.MINNET) return;
-      segs.push({idx0:a, idx1:b, dir:net>0?1:-1,
-        startDate:rows[a].date, endDate:rows[b].date,
-        inflow:inflow, outflow:outflow, net:net, days:b-a+1, avg:net/(b-a+1), peak:peak,
-        ongoing:b===n-1});
-    });
-    return segs;
-  }
 
   function renderSegments(){
     var thr=+document.getElementById('segThreshold').value||80;
@@ -346,7 +267,8 @@
     var d0=vis.length?vis[0].date:'', d1=vis.length?vis[vis.length-1].date:'';
     /* 只展示与当前视野有交集的段；段本身的起止日期与净额始终取全段，不随缩放截断 */
     var segs=vis.length?all.filter(function(s){ return s.endDate>=d0 && s.startDate<=d1; }):all;
-    document.getElementById('segCount').textContent='（共 '+segs.length+' 段）';
+    var k=nearestThr(thr);
+    document.getElementById('segCount').textContent='（共 '+segs.length+' 段'+(k!=null?' · '+k+' 亿档':'')+'）';
     var t=document.getElementById('stageTable');
     if(!t) return;
     /* 始终复用同一个 <table> 元素：之前把 #stageTable 整体换成 <p>，
@@ -358,13 +280,8 @@
     }
     var html=head+'<tbody>';
     segs.forEach(function(s){
-      var sub=TOTAL.slice(s.idx0, s.idx1+1);
-      var tradeDays=sub.length;
-      var net=sub.reduce(function(a,r){return a+(r.flow||0);},0);
-      var avg=net/tradeDays;
-      var inflow=sub.reduce(function(a,r){return a+Math.max(0,r.flow||0);},0);
-      var outflow=sub.reduce(function(a,r){return a+Math.max(0,-(r.flow||0));},0);
-      var peak=s.dir>0?Math.max.apply(null, sub.map(function(r){return r.flow||0;})):Math.min.apply(null, sub.map(function(r){return r.flow||0;}));
+      /* 直接使用后端算好的统计值，前端不再切片重算，避免两端口径不一致 */
+      var tradeDays=s.days, net=s.net, avg=s.avg, inflow=s.inflow, outflow=s.outflow, peak=s.peak;
       var ongoing = (s.endDate===(TOTAL[TOTAL.length-1]||{}).date);
       html+='<tr class="'+(s.dir>0?'seg-in':'seg-flow')+(ongoing?' ongoing':'')+'">'
         +'<td>'+s.startDate+' ~ '+s.endDate+'</td>'
