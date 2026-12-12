@@ -25,7 +25,7 @@
   var cur='1y';  /* 默认近一年（与原站一致） */
   var hoverDate=null;
 
-  document.getElementById('subtitle').textContent='交易所每日清算后份额 · 数据区间：'+C.start+' ~ '+C.latest+'（共 '+C.tradingDays+' 个交易日）';
+  document.getElementById('subtitle').textContent='交易所每日清算后份额 · 数据区间：'+C.start+' ~ '+C.latest+'（共 '+C.tradingDays+' 个交易日）· v33';
   var bm=C.codes.length+' 只宽基 ETF · 最新 '+C.latest;
   document.getElementById('bannerMeta').textContent=bm;
 
