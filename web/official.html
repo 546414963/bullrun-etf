@@ -182,7 +182,7 @@
     </h2>
     <div class="fold-body">
       <div id="chartOfficial" class="chart"></div>
-      <div class="zoom-info"><span class="range" id="offRange">—</span><span id="offSignal"></span><span style="margin-left:auto;opacity:.3;">v34</span></div>
+      <div class="zoom-info"><span class="range" id="offRange">—</span><span id="offSignal"></span></div>
     </div>
   </div>
 
@@ -203,8 +203,11 @@
 
 <script src="echarts.min.js"></script>
 <script src="data_etf_official.js?v=6"></script>
-<script src="official-app.js?v=34"></script>
+<script src="official-app.js?v=35"></script>
 <script src="panel-fold.js"></script>
 <script src="nav.js"></script>
+
+<!-- 构建版本：固定在页面左下角，极淡，不参与交互 -->
+<div style="position:fixed;left:10px;bottom:8px;font-size:9px;line-height:1;color:#c8d0da;opacity:.6;pointer-events:none;user-select:none;z-index:9999;">v35</div>
 </body>
 </html>
