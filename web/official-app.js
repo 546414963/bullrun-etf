@@ -220,24 +220,29 @@
      不再手算像素（graphic 方案在 containLabel + boundaryGap 下会整体偏移，且不会随重算刷新）。 */
   function bandColor(dir){ return dir>0?'rgba(217,75,58,.07)':'rgba(58,168,120,.07)'; }
 
-  /* 只保留与当前时间区间有交集的段，端点夹到区间首尾，避免 markArea 拿到不存在的类目值 */
+  /* 只保留与当前时间区间有交集的段，端点换算成 chartRows 里的索引，便于做半格偏移 */
   function currentBands(){
     var thr=+document.getElementById('segThreshold').value||80;
     var segs=allSegments(thr);
     if(!chartRows.length) return [];
-    var d0=chartRows[0].date, d1=chartRows[chartRows.length-1].date, out=[];
+    var d0=chartRows[0].date, d1=chartRows[chartRows.length-1].date;
+    var pos={};
+    chartRows.forEach(function(r,i){ pos[r.date]=i; });
+    var last=chartRows.length-1, out=[];
     segs.forEach(function(s){
       if(s.endDate<d0 || s.startDate>d1) return;
-      out.push({dir:s.dir,
-        start:s.startDate<d0?d0:s.startDate,
-        end:s.endDate>d1?d1:s.endDate});
+      var i0=pos[s.startDate], i1=pos[s.endDate];
+      if(i0==null) i0=0;
+      if(i1==null) i1=last;
+      out.push({dir:s.dir, i0:i0, i1:i1});
     });
     return out;
   }
 
   function markAreaOption(){
+    /* 端点各外扩半格（±0.5 个类目），让色带盖住整根柱子而不是停在柱心 */
     var data=currentBands().map(function(b){
-      return [{xAxis:b.start, itemStyle:{color:bandColor(b.dir)}}, {xAxis:b.end}];
+      return [{xAxis:b.i0-0.5, itemStyle:{color:bandColor(b.dir)}}, {xAxis:b.i1+0.5}];
     });
     /* silent:true 让色带不参与鼠标命中，保证柱子 tooltip 正常 */
     return {silent:true, itemStyle:{color:'transparent'}, data:data};
