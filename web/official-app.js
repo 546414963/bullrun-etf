@@ -25,7 +25,7 @@
   var cur='1y';  /* 默认近一年（与原站一致） */
   var hoverDate=null;
 
-  console.log('[official] build v35');
+  console.log('[official] build v1.26');
   document.getElementById('subtitle').textContent='交易所每日清算后份额 · 数据区间：'+C.start+' ~ '+C.latest+'（共 '+C.tradingDays+' 个交易日）';
   var bm=C.codes.length+' 只宽基 ETF · 最新 '+C.latest;
   document.getElementById('bannerMeta').textContent=bm;
@@ -177,7 +177,6 @@
         handleStyle:{color:'#c0392b',borderColor:'#a93226'},moveHandleStyle:{color:'#c0392b'},
         moveHandleSize:5,brushSelect:false,showDataShadow:false,start:0,end:100}],
       series:[{id:'flow',type:'bar',barMaxWidth:16,
-        markArea:markAreaOption(),
         data:rows.map(function(r){ return {value:r.flow==null?0:r.flow,date:r.date,big:pctByDate[r.date]!=null&&pctByDate[r.date]<=-2,
           itemStyle:{color:(r.flow||0)>0?UP:(r.flow||0)<0?DOWN:'#c7ced8'}}; }),
         markPoint:{symbol:'circle',symbolSize:7,silent:true,label:{show:false},
@@ -195,6 +194,7 @@
     var bigCnt=bigRows.filter(function(r){ var idx=rows.findIndex(function(x){return x.date===r.date;}); return idx>=i0&&idx<=i1; }).length;
     document.getElementById('offSignal').textContent='累计净申购 '+sgn(cum,2)+' 亿元，大跌 '+bigCnt+' 天（橙点标记）';
     renderSegments();
+    drawBands();
   }
 
   /* 色带 + 异常区间（按当前视野重算） */
@@ -223,9 +223,11 @@
     return k==null?[]:(SEGMAP[String(k)]||[]);
   }
 
-  /* 异常区间色带改用 series.markArea：坐标由 ECharts 自己算，天然跟随缩放与窗口变化，
-     不再手算像素（graphic 方案在 containLabel + boundaryGap 下会整体偏移，且不会随重算刷新）。 */
-  function bandColor(dir){ return dir>0?'rgba(217,75,58,.07)':'rgba(58,168,120,.07)'; }
+  /* 色带用 graphic 矩形直接画：series.markArea 在 900+ 天视图下窄段不渲染、和表格对不上，
+     改用 convertToPixel 取像素 + 最小宽度，见下方 bandGraphics()。 */
+  /* 色带透明度：区间较长视图下色带只有几个像素宽，太淡会看不见，这里取 0.18 保证窄段可见 */
+  function bandColor(dir){ return dir>0?'rgba(217,75,58,.18)':'rgba(58,168,120,.18)'; }
+  var BAND_MIN_W=3;
 
   /* 只保留与当前时间区间有交集的段，端点换算成 chartRows 里的索引，便于做半格偏移 */
   function currentBands(){
@@ -246,18 +248,50 @@
     return out;
   }
 
-  function markAreaOption(){
-    /* 端点各外扩半格（±0.5 个类目），让色带盖住整根柱子而不是停在柱心 */
-    var data=currentBands().map(function(b){
-      return [{xAxis:b.i0-0.5, itemStyle:{color:bandColor(b.dir)}}, {xAxis:b.i1+0.5}];
+  function bandGraphics(){
+    if(!chart||!chartRows.length) return [];
+    var grid=chart.getModel().getComponent('grid');
+    var cs=grid&&grid.coordinateSystem;
+    if(!cs) return [];
+    var rect=cs.getRect();
+    var xL=rect.x, xR=rect.x+rect.width, items=[];
+    var n=chartRows.length;
+    currentBands().forEach(function(b){
+      /* category 轴的 convertToPixel 会把小数索引四舍五入，所以不能传 i±0.5 取类目边界
+         （会退化成 i 本身的类目中心，把色带边缘切在柱子中间，也就是"半柱"）。
+         这里先取两端类目中心，再按类目宽度各外扩半格。 */
+      var c0=chart.convertToPixel({xAxisIndex:0}, b.i0);
+      var c1=chart.convertToPixel({xAxisIndex:0}, b.i1);
+      if(c0==null||c1==null||isNaN(c0)||isNaN(c1)) return;
+      var unit=0;
+      if(b.i1>b.i0){ unit=(c1-c0)/(b.i1-b.i0); }
+      else{
+        var pv=b.i0>0?chart.convertToPixel({xAxisIndex:0}, b.i0-1):null;
+        var nx=b.i0<n-1?chart.convertToPixel({xAxisIndex:0}, b.i0+1):null;
+        if(pv!=null&&nx!=null) unit=Math.abs(nx-pv)/2;
+        else if(pv!=null) unit=Math.abs(c0-pv);
+        else if(nx!=null) unit=Math.abs(nx-c0);
+      }
+      var x0=c0-unit/2, x1=c1+unit/2;
+      if(x1<x0){ var t=x0; x0=x1; x1=t; }
+      if(x1<xL||x0>xR) return;
+      var left=Math.max(x0,xL), right=Math.min(x1,xR);
+      var w=Math.max(right-left,BAND_MIN_W);
+      /* silent:true 让色带不参与鼠标命中，保证柱子 tooltip 正常 */
+      items.push({type:'rect', silent:true, z:10,
+        shape:{x:+left.toFixed(1), y:+rect.y.toFixed(1), width:+w.toFixed(1), height:+rect.height.toFixed(1)},
+        style:{fill:bandColor(b.dir)}});
     });
-    /* silent:true 让色带不参与鼠标命中，保证柱子 tooltip 正常 */
-    return {silent:true, itemStyle:{color:'transparent'}, data:data};
+    return items;
   }
 
-  /* 只更新色带，不动 series 数据 */
-  function updateMarkArea(){
-    chart.setOption({series:[{id:'flow', markArea:markAreaOption()}]});
+  /* 只重画色带，不动 series 数据；replaceMerge 保证段数变少时旧矩形被清掉 */
+  var bandBusy=false;
+  function drawBands(){
+    if(!chart||bandBusy) return;
+    bandBusy=true;
+    try{ chart.setOption({graphic:bandGraphics()},{replaceMerge:['graphic']}); }
+    finally{ bandBusy=false; }
   }
 
 
@@ -274,7 +308,7 @@
     if(!t) return;
     /* 始终复用同一个 <table> 元素：之前把 #stageTable 整体换成 <p>，
        之后再调整阈值时 getElementById 取不到 t，会直接抛错且表格永久消失 */
-    var head='<thead><tr><th style="width:22%;">异常区间（单位：亿元）</th><th>方向</th><th>交易日</th><th>净额</th><th>日均净额</th><th>累计流入</th><th>累计流出</th><th>单日峰值</th></tr></thead>';
+    var head='<thead><tr><th style="width:22%;">异常区间（单位：亿元）</th><th>方向</th><th>交易日</th><th>净额</th><th>日均净额</th><th title="区间内所有净申购日的净额之和（只累加正值）">累计流入</th><th title="区间内所有净赎回日的净额绝对值之和（显示为正数）">累计流出</th><th>单日峰值</th></tr></thead>';
     if(!segs.length){
       t.innerHTML=head+'<tbody><tr><td colspan="8" style="text-align:center;color:#93a0b0;font-weight:400;">当前区间未检测到异常区间，可调整阈值或切换时间范围。</td></tr></tbody>';
       return;
@@ -298,6 +332,26 @@
     t.innerHTML=html;
   }
 
+  /* 异常区间口径说明：累计流入/流出怎么算 + 后端实际能识别到的区间。
+     SEG_W 必须与 _quick_build.py 里 SEG["W"] 一致（滚动均值窗口）。 */
+  var SEG_W=10;
+  function initSegNote(){
+    var el=document.getElementById('segNote');
+    if(!el||!TOTAL.length) return;
+    var first=TOTAL[0].date, last=TOTAL[TOTAL.length-1].date;
+    var calcFrom=(TOTAL[SEG_W-1]||TOTAL[0]).date;
+    el.innerHTML='<b>口径：</b>累计流入 = 区间内所有净申购日的净额之和；累计流出 = 区间内所有净赎回日的净额绝对值之和；净额 = 累计流入 − 累计流出。'
+      +'<br><b>可计算区间：</b>'+first+' ~ '+last+'（共 '+TOTAL.length+' 个交易日）。'
+      +'区间用 '+SEG_W+' 日滚动日均净申购识别，最早一段不会早于 '+calcFrom+'；更早的日期缺少 '+SEG_W+' 个交易日历史，算不出滚动均值，因此不出区间。'
+    /* 输入框旁的极简说明：档数 + 就近取档；各档段数放 title，鼠标悬停可看明细 */
+    var hint=document.getElementById('segThrHint');
+    if(hint&&SEGKEYS.length){
+      var lo=SEGKEYS[0], hi=SEGKEYS[SEGKEYS.length-1];
+      hint.textContent='共 '+SEGKEYS.length+' 档（'+lo+'~'+hi+'），其他值自动取最近档';
+      hint.title='各档段数（亿元/日 → 段）：'+SEGKEYS.map(function(k){ return k+'→'+((SEGMAP[String(k)]||[]).length); }).join(' · ');
+    }
+  }
+
   /* ========== 事件 ========== */
   document.querySelectorAll('#offRanges button').forEach(function(b){
     b.addEventListener('click',function(e){
@@ -308,14 +362,14 @@
   });
   /* 阈值变化后的完整重算：表格 + 色带一起刷新。
      之前按钮只绑了 renderSegments，改阈值后表格变了而图上色带不动，看起来"点了没反应"。 */
-  function recalcSegments(){ renderSegments(); updateMarkArea(); }
+  function recalcSegments(){ renderSegments(); drawBands(); }
 
   document.getElementById('segRecalc').addEventListener('click', recalcSegments);
   /* 阈值输入框实时重算 */
   var thrInput=document.getElementById('segThreshold');
   thrInput.addEventListener('input', recalcSegments);
 
-  chart.on('dataZoom', function(){ hoverDate=null; renderSegments(); });
+  chart.on('dataZoom', function(){ hoverDate=null; renderSegments(); drawBands(); });
   chart.on('updateAxisPointer', function(p){
     var info=p&&p.axesInfo&&p.axesInfo[0];
     if(!info) return;
@@ -331,8 +385,8 @@
   }
   chart.getZr().on('globalout', resetHoverDate);
   document.getElementById('chartOfficial').addEventListener('mouseleave', resetHoverDate);
-  /* markArea 由 ECharts 自行布局，窗口变化只需 resize，不必手工重画色带 */
-  window.addEventListener('resize', function(){ chart.resize(); });
+  /* 色带是 graphic 矩形，窗口变化要 resize 后按新像素重画 */
+  window.addEventListener('resize', function(){ chart.resize(); drawBands(); });
 
-  renderChart(); renderTable(); renderSegments();
+  renderChart(); renderTable(); renderSegments(); initSegNote();
 })();
