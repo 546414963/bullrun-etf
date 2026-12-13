@@ -76,20 +76,60 @@ jobs:
               total = cfg.get("totalFund", {})
               series = cfg.get("series", {})
               print(f"  [{name}] latest={latest}, codes={len(codes)}, series_rows={sum(len(v) for v in series.values() if isinstance(v, list))}")
+              expected_codes = 10 if name == "official" else 5
+              if len(codes) != expected_codes:
+                  errors.append(f"{name}:基金代码数={len(codes)}，期望={expected_codes}")
+
               for c in codes:
                   f = funds.get(c, {})
                   ld = f.get("latestDate", "?")
                   cnt = f.get("count", 0)
                   if cnt < 100:
-                      print(f"    ⚠ {c} count={cnt} (太少)")
-              # latest_date 检查：至少应该是昨天的（T+1 清算）
-              if latest < "2026-12-01":
-                  print(f"    ❌ latest={latest} 明显过时")
-                  errors.append(f"{name}:latest过时")
+                      print(f"    ❌ {c} count={cnt} (太少)")
+                      errors.append(f"{name}:{c}历史数据不足")
+                  try:
+                      share_date = date.fromisoformat(ld)
+                      age = (date.today() - share_date).days
+                      if age < 0 or age > 15:
+                          print(f"    ❌ {c} latestDate={ld} (距今 {age} 天)")
+                          errors.append(f"{name}:{c}份额日期过时或在未来")
+                  except (TypeError, ValueError):
+                      print(f"    ❌ {c} latestDate 无效: {ld}")
+                      errors.append(f"{name}:{c}份额日期无效")
+
+              # 数据区间日期应合法、不能晚于当前日期；份额日期单独容许清算滞后。
+              try:
+                  latest_date = date.fromisoformat(latest)
+                  if latest_date > date.today():
+                      errors.append(f"{name}:config.latest 在未来")
+              except (TypeError, ValueError):
+                  errors.append(f"{name}:config.latest 日期无效")
+
+              # 合计存量只接受所有 ETF 都有份额的日期；流量亦须全部覆盖。
+              total_rows = series.get("TOTAL", [])
+              if not total_rows:
+                  errors.append(f"{name}:TOTAL 序列为空")
+              rows_by_code_date = {
+                  c: {r.get("date"): r for r in series.get(c, [])}
+                  for c in codes
+              }
+              for row in total_rows:
+                  d = row.get("date")
+                  if row.get("share") is not None and any(
+                      rows_by_code_date[c].get(d, {}).get("share") is None for c in codes
+                  ):
+                      errors.append(f"{name}:不完整份额被计入合计 {d}")
+                      break
+                  if row.get("flow") is not None and any(
+                      rows_by_code_date[c].get(d, {}).get("flow") is None
+                      for c in codes
+                  ):
+                      errors.append(f"{name}:不完整流量被计入合计 {d}")
+                      break
 
           if errors:
               print(f"\n  发现问题: {errors}")
-              # exit 0 不阻断 deploy（份额数据可能 T+1 滞后）
+              sys.exit(1)
           print("\n验证完成")
           PYEOF
 

@@ -105,7 +105,7 @@
 
   /* ====== 月度份额表（合计：份额起止 + 净流入 + 涨跌幅） ====== */
   function renderMonthly(){
-    var h = '<thead><tr><th>月份</th><th>交易日</th><th>份额起点</th><th>份额终点</th><th>份额变化</th><th>净流入(亿)</th><th>涨跌幅</th></tr></thead><tbody>';
+    var h = '<thead><tr><th>月份</th><th title="仅统计当天五只 ETF 份额数据均齐全的交易日">完整数据日</th><th>份额起点</th><th>份额终点</th><th>份额变化</th><th>净流入(亿)</th><th>涨跌幅</th></tr></thead><tbody>';
     var mt = CFG.monthlyTable || [];
     var curYear = null;
     mt.forEach(function(m){

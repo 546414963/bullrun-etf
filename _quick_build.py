@@ -307,16 +307,22 @@ def main():
     for code in codes:
         for r in series[code]:
             d = r["date"]
-            tr = total_map.setdefault(d, {"date":d,"share":0.0,"chg":None,"flow":0.0,"close":None,"pct":None,"_cov":0})
+            tr = total_map.setdefault(d, {"date":d,"share":0.0,"chg":None,"flow":0.0,"close":None,"pct":None,"_cov":0,"_fcov":0})
             if r["share"] is not None:
                 tr["share"] = round(tr["share"]+r["share"], 4)
                 tr["_cov"] += 1
-            if r["flow"] is not None: tr["flow"] = round(tr["flow"]+r["flow"], 4)
+            if r["flow"] is not None:
+                tr["flow"] = round(tr["flow"]+r["flow"], 4)
+                tr["_fcov"] += 1
     for tr in total_map.values():
         # 份额是存量：少一只就会把合计拉低一大截（深市缺快照时约少 800 亿），
         # 所以覆盖不全的日期宁可留空，也不输出偏小的假合计
         if tr.pop("_cov") < len(codes):
             tr["share"] = None
+        # A partial net flow sum is not the total basket flow. Keep it unknown
+        # so charts, segment detection and aggregates cannot present it as exact.
+        if tr.pop("_fcov") < len(codes):
+            tr["flow"] = None
     total_rows = [total_map[d] for d in dates if d in total_map]
     series["TOTAL"] = total_rows
     # 找最后一个有效行（share > 0）
@@ -346,16 +352,19 @@ def main():
             if not valid_this_year: continue
             # 年小计：年度首末份额差 = 年份额变化
             year_start = valid_this_year[0]; year_end = valid_this_year[-1]
-            year_flow = sum(r.get("flow",0) for r in valid_this_year if r.get("flow") is not None)
-            year_flow_in = sum(max(0, r.get("flow",0)) for r in valid_this_year if r.get("flow") is not None)
-            year_flow_out = sum(min(0, r.get("flow",0)) for r in valid_this_year if r.get("flow") is not None)
+            year_flows = [r["flow"] for r in valid_this_year if r.get("flow") is not None]
+            year_complete = len(year_flows) == len(valid_this_year)
+            year_flow = sum(year_flows) if year_complete else None
+            year_flow_in = sum(max(0, f) for f in year_flows) if year_complete else None
+            year_flow_out = sum(min(0, f) for f in year_flows) if year_complete else None
             monthly.append({"period": f"▸{y} 年", "days": len(valid_this_year),
                             "shareStart": round(year_start["share"],2), "shareEnd": round(year_end["share"],2),
                             "shareChg": round(year_end["share"]-year_start["share"],2),
                             "scaleEnd": round(year_end["share"]*(year_end.get("close") or 0),2) if year_end.get("close") else None,
                             "scaleChg": None,
-                            "flow": round(year_flow,2),
-                            "flowIn": round(year_flow_in,2), "flowOut": round(-year_flow_out,2),
+                            "flow": round(year_flow,2) if year_flow is not None else None,
+                            "flowIn": round(year_flow_in,2) if year_flow_in is not None else None,
+                            "flowOut": round(-year_flow_out,2) if year_flow_out is not None else None,
                             "chgPct": round((year_end["share"]/year_start["share"]-1)*100,2) if year_start["share"] else None})
             # 每月
             for m in range(12, 0, -1):
@@ -364,13 +373,16 @@ def main():
                 valid_this_month = [r for r in valid_this_year if r["date"].startswith(m_str)]
                 if not valid_this_month: continue
                 ms = valid_this_month[0]; me = valid_this_month[-1]
-                mf = sum(r.get("flow",0) for r in valid_this_month if r.get("flow") is not None)
-                mfi = sum(max(0, r.get("flow",0)) for r in valid_this_month if r.get("flow") is not None)
+                month_flows = [r["flow"] for r in valid_this_month if r.get("flow") is not None]
+                month_complete = len(month_flows) == len(valid_this_month)
+                mf = sum(month_flows) if month_complete else None
+                mfi = sum(max(0, f) for f in month_flows) if month_complete else None
                 monthly.append({"period": f"{m} 月 ({len(valid_this_month)}个交易日)", "days": len(valid_this_month),
                                 "shareStart": round(ms["share"],2), "shareEnd": round(me["share"],2),
                                 "shareChg": round(me["share"]-ms["share"],2),
                                 "scaleEnd": round(me["share"]*(me.get("close") or 0),2) if me.get("close") else None,
-                                "flow": round(mf,2), "flowIn": round(mfi,2),
+                                "flow": round(mf,2) if mf is not None else None,
+                                "flowIn": round(mfi,2) if mfi is not None else None,
                                 "chgPct": round((me["share"]/ms["share"]-1)*100,2) if ms["share"] else None})
         return monthly
 
