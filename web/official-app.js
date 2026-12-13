@@ -25,7 +25,7 @@
   var cur='1y';  /* 默认近一年（与原站一致） */
   var hoverDate=null;
 
-  console.log('[official] build v1.26');
+  console.log('[official] build v1.27');
   document.getElementById('subtitle').textContent='交易所每日清算后份额 · 数据区间：'+C.start+' ~ '+C.latest+'（共 '+C.tradingDays+' 个交易日）';
   var bm=C.codes.length+' 只宽基 ETF · 最新 '+C.latest;
   document.getElementById('bannerMeta').textContent=bm;
@@ -212,6 +212,7 @@
      不再自己识别：避免缩放/切换区间改变结果，也避免前端算法与后端口径不一致。 */
   var SEGMAP=CFG.segments||{};
   var SEGKEYS=Object.keys(SEGMAP).map(Number).sort(function(a,b){return a-b;});
+  var appliedThr=80;
   function nearestThr(thr){
     if(!SEGKEYS.length) return null;
     var best=SEGKEYS[0], bd=Math.abs(thr-best);
@@ -231,8 +232,7 @@
 
   /* 只保留与当前时间区间有交集的段，端点换算成 chartRows 里的索引，便于做半格偏移 */
   function currentBands(){
-    var thr=+document.getElementById('segThreshold').value||80;
-    var segs=allSegments(thr);
+    var segs=allSegments(appliedThr);
     if(!chartRows.length) return [];
     var d0=chartRows[0].date, d1=chartRows[chartRows.length-1].date;
     var pos={};
@@ -296,13 +296,12 @@
 
 
   function renderSegments(){
-    var thr=+document.getElementById('segThreshold').value||80;
-    var all=allSegments(thr);
+    var all=allSegments(appliedThr);
     var vis=visibleRows();
     var d0=vis.length?vis[0].date:'', d1=vis.length?vis[vis.length-1].date:'';
     /* 只展示与当前视野有交集的段；段本身的起止日期与净额始终取全段，不随缩放截断 */
     var segs=vis.length?all.filter(function(s){ return s.endDate>=d0 && s.startDate<=d1; }):all;
-    var k=nearestThr(thr);
+    var k=nearestThr(appliedThr);
     document.getElementById('segCount').textContent='（共 '+segs.length+' 段'+(k!=null?' · '+k+' 亿档':'')+'）';
     var t=document.getElementById('stageTable');
     if(!t) return;
@@ -360,14 +359,19 @@
       b.classList.add('on'); cur=b.dataset.r; hoverDate=null; renderChart();
     });
   });
-  /* 阈值变化后的完整重算：表格 + 色带一起刷新。
-     之前按钮只绑了 renderSegments，改阈值后表格变了而图上色带不动，看起来"点了没反应"。 */
-  function recalcSegments(){ renderSegments(); drawBands(); }
-
-  document.getElementById('segRecalc').addEventListener('click', recalcSegments);
-  /* 阈值输入框实时重算 */
+  /* 输入只编辑草稿；点击按钮或按 Enter 后才同步更新表格与色带。 */
   var thrInput=document.getElementById('segThreshold');
-  thrInput.addEventListener('input', recalcSegments);
+  function recalcSegments(){
+    var value=Number(thrInput.value);
+    if(!Number.isFinite(value)||value<=0){ value=80; thrInput.value='80'; }
+    appliedThr=value;
+    renderSegments();
+    drawBands();
+  }
+  document.getElementById('segRecalc').addEventListener('click', recalcSegments);
+  thrInput.addEventListener('keydown',function(e){
+    if(e.key==='Enter'){ e.preventDefault(); recalcSegments(); }
+  });
 
   chart.on('dataZoom', function(){ hoverDate=null; renderSegments(); drawBands(); });
   chart.on('updateAxisPointer', function(p){
