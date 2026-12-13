@@ -18,11 +18,13 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Setup Python 3.12
+        if: github.event_name != 'push'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Install akshare + deps
+        if: github.event_name != 'push'
         run: |
           python -m pip install --upgrade pip -q
           pip install akshare pandas numpy requests beautifulsoup4 lxml html5lib tqdm xlrd openpyxl -q
@@ -34,7 +36,9 @@ jobs:
       - run: npm install -g wrangler
 
       # ============ 采集阶段 ============
+      # 定时/手动运行负责刷新数据；代码 push 只部署仓库中的现有静态数据。
       - name: Run collector (official + nasdaq)
+        if: github.event_name != 'push'
         run: |
           set -o pipefail   # 采集失败必须让本步骤失败，否则会拿旧数据继续部署
           echo "========================================"
@@ -50,6 +54,7 @@ jobs:
 
       # ============ 端到端验证 ============
       - name: Verify output (data freshness)
+        if: github.event_name != 'push'
         run: |
           echo "=== 文件大小 ==="
           ls -lh web/data_etf_official.js web/data_etf_nasdaq.js
