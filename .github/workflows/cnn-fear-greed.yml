@@ -1,0 +1,69 @@
+name: CNN Fear & Greed Daily Update
+
+on:
+  schedule:
+    # UTC 11:55 = 北京时间 19:55；仅 CNN 任务随机落在 19:55–20:05
+    - cron: "55 11 * * 1-5"
+  workflow_dispatch:
+
+# 与 ETF 工作流共用同一部署锁，避免 Cloudflare Pages 全目录部署互相覆盖。
+concurrency:
+  group: bullrun-pages-main
+  cancel-in-progress: false
+
+jobs:
+  update-cnn-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install collector dependency
+        run: python -m pip install requests
+
+      - name: Setup Wrangler
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install -g wrangler
+
+      - name: Jitter scheduled CNN collection within 10-minute window
+        if: github.event_name == 'schedule'
+        run: |
+          target_seconds=$(shuf -i 0-600 -n 1)
+          scheduled_epoch=$(date -u -d "$(date -u +%F) 11:55:00" +%s)
+          wait_seconds=$((scheduled_epoch + target_seconds - $(date +%s)))
+          echo "Selected Beijing-time offset: ${target_seconds}s"
+          if [ "$wait_seconds" -gt 0 ]; then
+            echo "Waiting ${wait_seconds}s until the selected CNN collection time"
+            sleep "$wait_seconds"
+          else
+            echo "Target time has passed; collecting immediately"
+          fi
+
+      # 工作流只采集 CNN；从线上恢复各数据归档，避免每次运行回退或覆盖。
+      - name: Sync latest site data from current deployment
+        run: |
+          curl --fail --silent --show-error --location --retry 1 --max-time 30 \
+            https://bullrun-c80.pages.dev/data_fear_greed.js \
+            --output web/data_fear_greed.js
+          curl --fail --silent --show-error --location --retry 1 --max-time 30 \
+            https://bullrun-c80.pages.dev/data_etf_official.js \
+            --output web/data_etf_official.js
+          curl --fail --silent --show-error --location --retry 1 --max-time 30 \
+            https://bullrun-c80.pages.dev/data_etf_nasdaq.js \
+            --output web/data_etf_nasdaq.js
+
+      - name: Collect and merge CNN Fear & Greed history
+        run: python collect_fear_greed.py
+
+      - name: Deploy combined static site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.BULL }}
+        run: wrangler pages deploy --directory web --project-name=bullrun --branch main

@@ -25,6 +25,8 @@
      match:['official.html','etf.html','dividend.html','csi500.html','chinext.html']},
     {id:'nasdaq',   label:'纳指ETF', color:'#1fc7b0', icon:ICONS.nasdaq, route:'nasdaq.html',
      match:['nasdaq.html']},
+    {id:'feargreed', label:'恐慌与贪婪', color:'#f59042', icon:ICONS.etf, route:'fear-greed.html',
+     match:['fear-greed.html']},
     {id:'industry', label:'行业ETF', color:'#e0457b', icon:ICONS.industry, route:'industry_metal.html',
      match:['industry_metal.html','industry_power.html','industry_coal.html']},
     {id:'aluminum', label:'电解铝', color:'#f59042', icon:ICONS.aluminum, route:'mysteel.html',
