@@ -50,15 +50,20 @@ jobs:
       # 工作流只采集 CNN；从线上恢复各数据归档，避免每次运行回退或覆盖。
       - name: Sync latest site data from current deployment
         run: |
-          curl --fail --silent --show-error --location --retry 1 --max-time 30 \
-            https://bullrun-c80.pages.dev/data_fear_greed.js \
-            --output web/data_fear_greed.js
-          curl --fail --silent --show-error --location --retry 1 --max-time 30 \
-            https://bullrun-c80.pages.dev/data_etf_official.js \
-            --output web/data_etf_official.js
-          curl --fail --silent --show-error --location --retry 1 --max-time 30 \
-            https://bullrun-c80.pages.dev/data_etf_nasdaq.js \
-            --output web/data_etf_nasdaq.js
+          sync_js() {
+            url="$1"; path="$2"; variable="$3"; tmp=$(mktemp)
+            if curl --fail --silent --show-error --location --retry 1 --max-time 30 "$url" --output "$tmp" \
+              && grep -Eq "^[[:space:]]*window\\.${variable}[[:space:]]*=" "$tmp"; then
+              cp "$tmp" "$path"
+              echo "Synced valid $variable from current deployment"
+            else
+              echo "No valid deployed $variable; keeping checked-in archive"
+            fi
+            rm -f "$tmp"
+          }
+          sync_js https://bullrun-c80.pages.dev/data_fear_greed.js web/data_fear_greed.js CNN_FNG_DATA
+          sync_js https://bullrun-c80.pages.dev/data_etf_official.js web/data_etf_official.js ETF_OFFICIAL_CONFIG
+          sync_js https://bullrun-c80.pages.dev/data_etf_nasdaq.js web/data_etf_nasdaq.js ETF_NASDAQ_CONFIG
 
       - name: Collect and merge CNN Fear & Greed history
         run: python collect_fear_greed.py

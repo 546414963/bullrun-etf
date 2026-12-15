@@ -145,19 +145,16 @@ jobs:
       # ============ 部署阶段 ============
       - name: Preserve latest CNN data
         run: |
-          page_status=$(curl --silent --location --max-time 20 --output /dev/null --write-out '%{http_code}' \
-            https://bullrun-c80.pages.dev/fear-greed.html || true)
-          if [ "$page_status" = "200" ]; then
-            curl --fail --silent --show-error --location --max-time 20 \
-              https://bullrun-c80.pages.dev/data_fear_greed.js \
-              --output web/data_fear_greed.js
+          tmp=$(mktemp)
+          if curl --fail --silent --show-error --location --max-time 20 \
+            https://bullrun-c80.pages.dev/data_fear_greed.js --output "$tmp" \
+            && grep -Eq '^[[:space:]]*window\.CNN_FNG_DATA[[:space:]]*=' "$tmp"; then
+            cp "$tmp" web/data_fear_greed.js
             echo "Synced latest CNN data from the current deployment"
-          elif [ "$page_status" = "404" ]; then
-            echo "No deployed CNN data found; keeping the checked-in initial data"
           else
-            echo "Unable to determine current deployed CNN page (HTTP ${page_status})" >&2
-            exit 1
+            echo "No valid deployed CNN data found; keeping the checked-in archive"
           fi
+          rm -f "$tmp"
 
       - name: Deploy to Cloudflare Pages
         env:
