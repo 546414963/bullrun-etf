@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -35,11 +36,14 @@ INDICATORS = {
 def read_existing():
     if not OUT.exists():
         return {"history": [], "indicators": {}, "updated": None}
-    raw = OUT.read_text(encoding="utf-8")
-    prefix = "window.CNN_FNG_DATA = "
-    if not raw.startswith(prefix):
+    raw = OUT.read_text(encoding="utf-8-sig")
+    match = re.match(r"\s*window\.CNN_FNG_DATA\s*=\s*", raw)
+    if not match:
         raise ValueError(f"Unexpected data file format: {OUT}")
-    return json.loads(raw[len(prefix):].rstrip(";\n"))
+    payload = raw[match.end():].strip()
+    if payload.endswith(";"):
+        payload = payload[:-1].rstrip()
+    return json.loads(payload)
 
 
 def score_points(block):
