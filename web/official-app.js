@@ -20,24 +20,19 @@
   function pad2(n){ return n<10?'0'+n:''+n; }
 
   var pctByDate={};
-  (SERIES['510300']||[]).forEach(function(r){ pctByDate[r.date]=r.pct; });
-  var RANGES={'6m':180,'1y':365,'2y':730,'all':null};
+  // 使用 510300 未复权收盘价，相邻交易日缺价时不计算涨跌。
+  (SERIES['510300']||[]).forEach(function(r,i,rows){
+    var prev=i && rows[i-1].close;
+    pctByDate[r.date]=prev>0 && r.close!=null ? (r.close-prev)*100/prev : null;
+  });
+  var RANGES={'6m':6,'1y':12,'2y':24,'all':null};
   var cur='1y';  /* 默认近一年（与原站一致） */
   var hoverDate=null;
 
-  console.log('[official] build v1.27');
+  console.log('[official] build v1.28');
   document.getElementById('subtitle').textContent='交易所每日清算后份额 · 数据区间：'+C.start+' ~ '+C.latest+'（共 '+C.tradingDays+' 个交易日）';
-  var bm=C.codes.length+' 只宽基 ETF · 最新 '+C.latest;
-  document.getElementById('bannerMeta').textContent=bm;
-
-  /* ========== activeDate：用 totalFund.latestDate（SSE 最新日），
-   * SZSE T+2 清算滞后时，renderTable 里对应单元格填 "—" 即可（不整行 filter 掉） */
   function activeDate(){
-    if(hoverDate) return hoverDate;
-    var tf=CFG.totalFund||{};
-    if(tf.latestDate) return tf.latestDate;
-    for(var i=TOTAL.length-1;i>=0;i--){ if(TOTAL[i].share>0) return TOTAL[i].date; }
-    return (TOTAL[TOTAL.length-1]||{}).date;
+    return hoverDate || C.latest || (TOTAL[TOTAL.length-1]||{}).date;
   }
   var FLOW={}, SHARE={}, CLOSE={};
   Object.keys(SERIES).forEach(function(c){
@@ -47,29 +42,26 @@
   });
 
   function groupFlow(groupCodes, d){
-    var s=0, any=false;
-    groupCodes.forEach(function(c){ var f=FLOW[c]&&FLOW[c][d]; if(f!=null){ s+=f; any=true; } });
-    return any?Math.round(s*100)/100:null;
+    var values=groupCodes.map(function(c){return FLOW[c] && FLOW[c][d];});
+    return values.every(function(v){return v!=null;}) ? values.reduce(function(a,b){return a+b;},0) : null;
   }
 
-  /* ========== 合计口径（表格合计行与顶部摘要卡共用，保证数字一致） ==========
-     份额：TOTAL.share；规模：∑(份额×收盘价)；净申购：∑flow
-     覆盖不全（深市缺快照）时份额/规模留空：份额是存量，少一只就会把合计拉低约 800 亿 */
   function computeTotals(d){
-    var totShare=TOTAL.reduce(function(s,r){ return r.date===d?r.share:s; }, null);
-    var totScale=0, totFlow=0, hasFlow=false, cov=0, fcov=0;
-    Object.keys(SERIES).forEach(function(c){
-      if(c==='TOTAL') return;
-      var s=SHARE[c]&&SHARE[c][d]; var cl=CLOSE[c]&&CLOSE[c][d]; var f=FLOW[c]&&FLOW[c][d];
-      if(s!=null){ cov++; if(cl!=null) totScale+=s*cl; }
-      if(f!=null){ totFlow+=f; hasFlow=true; fcov++; }
+    var share=0,scale=0,cov=0,priced=0,fcov=0,total=C.codes.length;
+    C.codes.forEach(function(c){
+      var s=SHARE[c][d],cl=CLOSE[c][d];
+      if(s!=null){
+        share+=s; cov++;
+        if(cl!=null){scale+=s*cl; priced++;}
+      }
+      if(FLOW[c][d]!=null) fcov++;
     });
-    var full=(cov===C.codes.length);
-    return {share: full?totShare:null,
-      scale: full?Math.round(totScale*100)/100:null,
-      flow: hasFlow?Math.round(totFlow*100)/100:null,
-      cov:cov, fcov:fcov, total:C.codes.length, full:full,
-      flowFull:(fcov===C.codes.length)};
+    var note=[];
+    if(cov<total) note.push('份额 '+cov+'/'+total);
+    if(priced<cov) note.push('规模 '+priced+'/'+total);
+    if(fcov<total) note.push('净申购 '+fcov+'/'+total);
+    return {share:cov===total?share:null,scale:priced===total?scale:null,
+      flow:groupFlow(C.codes,d),note:note.join(' · ')};
   }
 
   /* ========== 顶部合计摘要卡（随悬停日期联动） ========== */
@@ -78,7 +70,7 @@
     var cnt=document.getElementById('sumCount');
     if(cnt) cnt.textContent=C.codes.length;
     var dt=document.getElementById('sumDate');
-    var covNote = !t.full ? ' · '+t.cov+'/'+t.total+' 只有份额' : (!t.flowFull ? ' · 净申购 '+t.fcov+'/'+t.total : '');
+    var covNote=t.note?' · '+t.note:'';
     if(dt) dt.textContent='截至 '+d+covNote+(hoverDate?' · 鼠标悬停':'');
     var s=document.getElementById('sumShare');
     if(s) s.textContent=t.share!=null?fmt(t.share,2):'—';
@@ -86,7 +78,7 @@
     if(sc) sc.textContent=t.scale!=null?fmt(t.scale,2):'—';
     var f=document.getElementById('sumFlow');
     if(f){
-      f.textContent=t.flow!=null?(t.flowFull?'':'≈')+sgn(t.flow,2):'—';
+      f.textContent=t.flow!=null?sgn(t.flow,2):'—';
       f.className='sum-val '+(t.flow>0?'c-up':t.flow<0?'c-down':'');
     }
   }
@@ -105,7 +97,7 @@
         var idxHTML='';
         if(i===0){
           var gf=groupFlow(ig.codes, d);
-          idxHTML='<td class="idx-cell"'+c+'>'+ig.name+'<div class="idx-date">'+(gf!=null?'当日合计 '+sgn(gf,2)+' 亿':'')+'</div></td>';
+          idxHTML='<td class="idx-cell"'+c+'>'+ig.name+'<div class="idx-date '+cls(gf)+'">当日合计 '+(gf!=null?sgn(gf,2)+' 亿':'—')+'</div></td>';
         }
         var shareVal=SHARE[f.code]&&SHARE[f.code][d]!=null?SHARE[f.code][d]:null;
         var closeVal=CLOSE[f.code]&&CLOSE[f.code][d]!=null?CLOSE[f.code][d]:null;
@@ -123,11 +115,10 @@
     /* 合计行：与顶部摘要卡共用 computeTotals，数字必然一致 */
     var tot=computeTotals(d);
     html+='<tr class="total-row"><td><b>合计</b></td><td><b>'+C.codes.length+' 只宽基 ETF'+
-      (!tot.full?'<br><small style="font-weight:400;color:var(--ink3);">'+tot.cov+' 只有份额数据</small>'
-        :(!tot.flowFull?'<br><small style="font-weight:400;color:var(--ink3);">净申购 '+tot.fcov+'/'+tot.total+' 只有数据</small>':''))+'</b></td>'+
+      (tot.note?'<br><small>'+tot.note+'</small>':'')+'</b></td>'+
       '<td class="num-cell">'+(tot.share!=null?fmt(tot.share,2):'—')+'</td>'+
       '<td class="num-cell">'+(tot.scale!=null?fmt(tot.scale,2):'—')+'</td>'+
-      '<td class="num-cell net-col '+cls(tot.flow)+'">'+(tot.flow!=null?(tot.flowFull?'':'≈')+sgn(tot.flow,2):'—')+'</td></tr>';
+      '<td class="num-cell net-col '+cls(tot.flow)+'">'+(tot.flow!=null?sgn(tot.flow,2):'—')+'</td></tr>';
     html+='</tbody></table>';
     var wrap=document.getElementById('indexTable');
     if(wrap) wrap.outerHTML=html; else document.querySelector('.wrap').insertAdjacentHTML('beforeend', html);
@@ -138,28 +129,30 @@
   var chart=echarts.init(document.getElementById('chartOfficial'));
   var chartRows=[];
 
-  function sliceDays(rows, days){
-    if(!rows.length||!days) return rows;
-    var p=rows[rows.length-1].date.split('-');
-    var d=new Date(+p[0],+p[1]-1,+p[2]-days);
-    var cut=d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());
-    return rows.filter(function(r){ return r.date>=cut; });
+  function sliceMonths(rows, months){
+    if(!rows.length||!months) return rows;
+    var cut=DashboardDates.cutoff(rows[rows.length-1].date,months);
+    return rows.filter(function(r){return r.date>=cut;});
   }
+
+  function isDrop(r){return pctByDate[r.date]!=null && pctByDate[r.date]<=-2+1e-9;}
 
   function renderChart(){
     hoverDate=null;   /* 换区间/换视野后旧悬停日期可能不在范围内，清掉避免表格全部显示 "—" */
-    var rows=sliceDays(TOTAL, RANGES[cur]||null);
+    var rows=sliceMonths(TOTAL, RANGES[cur]||null);
     chartRows=rows;
-    var bigRows=rows.filter(function(r){ return pctByDate[r.date]!=null && pctByDate[r.date]<=-2; });
+    var bigRows=rows.filter(function(r){return r.flow!=null && isDrop(r);});
     chart.setOption({
       animationDuration:400,
-      grid:{left:58,right:18,top:32,bottom:38,containLabel:true},
+      grid:{left:10,right:18,top:32,bottom:38,containLabel:true},
       tooltip:{trigger:'axis',axisPointer:{type:'shadow'},confine:true,
         backgroundColor:'rgba(255,255,255,0.98)',borderColor:'rgb(224,229,236)',borderWidth:1,
         textStyle:{color:'#1f2733',fontSize:12,fontFamily:'Microsoft YaHei'},
         padding:[10,12], extraCssText:'border-radius:4px;box-shadow:0 2px 10px rgba(0,0,0,0.15);',
         formatter:function(ps){
-          var p=ps[0], v=p.data.value==null?0:p.data.value;
+          if(!ps.length) return '';
+          var p=ps[0], v=p.data.value;
+          if(v==null) return p.data.date+'<br>净申购 —';
           var sign = v>=0?'+':'';
           var label = v>=0?'净申购':'净赎回';
           return '<div style="font-weight:700;margin-bottom:4px;">'+p.data.date+'</div>'
@@ -172,37 +165,38 @@
       yAxis:{type:'value',name:'亿元',nameTextStyle:{color:'#7c8796',fontSize:10},
         axisLine:{show:false},axisTick:{show:false},axisLabel:{color:'#7c8796',fontSize:10},
         splitLine:{lineStyle:{color:'#eef1f5',type:'dashed'}}},
-      dataZoom:[{type:'slider',height:8,bottom:4,borderColor:'#e6e9ef',
-        fillerColor:'rgba(192,57,43,.12)',handleSize:'187.5%',
+      dataZoom:[{type:'slider',height:15,bottom:10,showDetail:false,borderColor:'#e6e9ef',
+        fillerColor:'rgba(192,57,43,.12)',handleSize:'110%',
         handleStyle:{color:'#c0392b',borderColor:'#a93226'},moveHandleStyle:{color:'#c0392b'},
         moveHandleSize:5,brushSelect:false,showDataShadow:false,start:0,end:100}],
       series:[{id:'flow',type:'bar',barMaxWidth:16,
-        data:rows.map(function(r){ return {value:r.flow==null?0:r.flow,date:r.date,big:pctByDate[r.date]!=null&&pctByDate[r.date]<=-2,
+        data:rows.map(function(r){ return {value:r.flow,date:r.date,big:pctByDate[r.date]!=null&&pctByDate[r.date]<=-2,
           itemStyle:{color:(r.flow||0)>0?UP:(r.flow||0)<0?DOWN:'#c7ced8'}}; }),
         markPoint:{symbol:'circle',symbolSize:7,silent:true,label:{show:false},
           itemStyle:{color:'#f59042'},
-          data:bigRows.map(function(r){return {coord:[r.date,r.flow||0]};})}}]
+          data:bigRows.map(function(r){return {coord:[r.date,r.flow]};})}}]
     },true);
-    /* zoom-info 统计 */
-    var dz=chart.getOption().dataZoom[0];
-    var s=(dz.start||0)/100, e=(dz.end||100)/100;
-    var i0=Math.floor(s*(rows.length-1)), i1=Math.ceil(e*(rows.length-1));
-    var vis=rows.slice(i0,i1+1);
-    var vStart=vis.length?vis[0].date:'—', vEnd=vis.length?vis[vis.length-1].date:'—';
-    document.getElementById('offRange').textContent=vStart+' ~ '+vEnd+' · 当前视野 '+vis.length+' 个交易日';
-    var cum=vis.reduce(function(a,r){return a+(r.flow||0);},0);
-    var bigCnt=bigRows.filter(function(r){ var idx=rows.findIndex(function(x){return x.date===r.date;}); return idx>=i0&&idx<=i1; }).length;
-    document.getElementById('offSignal').textContent='累计净申购 '+sgn(cum,2)+' 亿元，大跌 '+bigCnt+' 天（橙点标记）';
-    renderSegments();
-    drawBands();
+    updateView();
   }
 
-  /* 色带 + 异常区间（按当前视野重算） */
   function visibleRows(){
-    var opt=chart.getOption(), dz=opt.dataZoom&&opt.dataZoom[0];
-    var s=(dz&&dz.start||0)/100, e=(dz&&dz.end||100)/100;
-    var i0=Math.floor(s*(chartRows.length-1||0)), i1=Math.ceil(e*(chartRows.length-1||0));
-    return chartRows.slice(i0, Math.max(i1+1,1));
+    var dz=chart.getOption().dataZoom[0], last=chartRows.length-1;
+    var first=dz.startValue==null?Math.round(dz.start*last/100):dz.startValue;
+    var end=dz.endValue==null?Math.round(dz.end*last/100):dz.endValue;
+    return chartRows.slice(first,end+1);
+  }
+
+  function updateView(){
+    var vis=visibleRows(),known=vis.filter(function(r){return r.flow!=null;});
+    var cum=known.reduce(function(a,r){return a+r.flow;},0);
+    var period=vis.length?vis[0].date+' ~ '+vis[vis.length-1].date:'—';
+    document.getElementById('offRange').textContent=period+' · '+vis.length+' 个交易日';
+    var coverage=known.length===vis.length?'累计净申购':'有数据的 '+known.length+' 天净申购';
+    document.getElementById('offSignal').textContent=coverage+' '+(known.length?sgn(cum,2)+' 亿元':'—')
+      +' · 510300 收盘跌幅 ≥ 2% 的交易日 '+vis.filter(isDrop).length+' 天（橙点）';
+    renderTable();
+    renderSegments();
+    drawBands();
   }
 
   /* 异常区间固定用全历史识别一次（结果只随阈值变，不随缩放/区间按钮变）：
@@ -373,7 +367,7 @@
     if(e.key==='Enter'){ e.preventDefault(); recalcSegments(); }
   });
 
-  chart.on('dataZoom', function(){ hoverDate=null; renderSegments(); drawBands(); });
+  chart.on('dataZoom', function(){ hoverDate=null; updateView(); });
   chart.on('updateAxisPointer', function(p){
     var info=p&&p.axesInfo&&p.axesInfo[0];
     if(!info) return;
@@ -392,5 +386,5 @@
   /* 色带是 graphic 矩形，窗口变化要 resize 后按新像素重画 */
   window.addEventListener('resize', function(){ chart.resize(); drawBands(); });
 
-  renderChart(); renderTable(); renderSegments(); initSegNote();
+  renderChart(); initSegNote();
 })();

@@ -35,19 +35,37 @@ def fetch_close_sina(code, start, end):
             except: continue
     return out
 
-def fetch_nav_pcf(code):
-    """通过 fund_etf_pcf 拉每日净值（申赎单位净值 / 申赎单位）
-    注意：PCF 只返回最近一次清单，需要和收盘价配合做溢价率近似
-    """
-    try:
-        df = ak.fund_etf_pcf(symbol=code)
-    except Exception as e:
-        print(f"  [nav] {code} ERR {e}"); return None
-    if df is None or df.empty: return None
-    unit = df["申赎单位"].iloc[0] or 1
-    nav_unit = df["申赎单位净值"].iloc[0]
-    if unit and nav_unit: return round(nav_unit / unit, 5)
-    return None
+def calc_monthly_table(series):
+    """按交易日历聚合。期初取上期末，流量必须覆盖全期。"""
+    rows = series["TOTAL"]
+    periods = {}
+    for i, row in enumerate(rows):
+        for key in (row["date"][:4], row["date"][:7]):
+            periods.setdefault(key, []).append(i)
+    result = []
+    for key in sorted(periods, key=lambda k: (-int(k[:4]), -int(k[5:]) if len(k)>4 else -13)):
+        indices = periods[key]
+        first, last = indices[0], indices[-1]
+        start = rows[first-1]["share"] if first else None
+        end = rows[last]["share"]
+        delta = end-start if end is not None and start is not None else None
+        flows = [rows[i]["flow"] for i in indices]
+        complete = None not in flows
+        days = sum(rows[i]["share"] is not None for i in indices)
+        result.append({
+            "period": f"▸{key} 年" if len(key)==4 else f"{int(key[5:])} 月",
+            "days": days, "tradingDays": len(indices),
+            "shareStart": round(start, 2) if start is not None else None,
+            "shareEnd": round(end, 2) if end is not None else None,
+            "shareChg": round(delta, 2) if delta is not None else None,
+            "chgPct": round(delta/start*100, 2) if start and delta is not None else None,
+            "flow": round(sum(flows), 2) if complete else None,
+            "flowIn": round(sum(max(0, f) for f in flows), 2) if complete else None,
+            "flowOut": round(sum(max(0, -f) for f in flows), 2) if complete else None,
+            "scaleEnd": None, "scaleChg": None,
+        })
+    return result
+
 
 def fetch_nav_history_em(code, start=START):
     """天天基金 open_fund_info_em 拉逐日单位净值（QDII 可能滞后）"""
@@ -228,14 +246,10 @@ def main():
         closes[code] = fetch_close_sina(code, START, end)
         print(f"  {code}: {len(closes[code])} 行")
 
-    # 纳指页：先拉 PCF 最新净值，再拉逐日 NAV 历史算真溢价率
+    # 使用有日期的单位净值，摘要与历史溢价率取同一天。
     nav_map = {}
-    prem_map = {}  # prem_map[code] = {date: premium_pct}
+    prem_map = {}
     if target == "nasdaq":
-        print("[净值] PCF 拉纳指 QDII 最新净值...")
-        for code in codes:
-            nav_map[code] = fetch_nav_pcf(code)
-            print(f"  {code}: nav={nav_map[code]}")
         print("[净值] 天天基金拉逐日 NAV（算历史溢价率）...")
         for code in codes:
             nav_hist = fetch_nav_history_em(code, START)
@@ -246,6 +260,7 @@ def main():
                 if cl and nav and nav > 0:
                     prem[d] = round((cl / nav - 1) * 100, 2)
             prem_map[code] = prem
+            nav_map[code] = nav_hist
             print(f"  {code}: NAV {len(nav_hist)}行, 溢价率 {len(prem)}行")
 
     # 组装
@@ -281,17 +296,14 @@ def main():
         # latest_date 取价格最新日期（价格每天有，份额可能滞后 1-2 天）
         price_latest = valid_close[-1]["date"] if valid_close else None
         share_latest = valid_share[-1]["date"] if valid_share else None
-        latest_date = latest_date or price_latest or share_latest
+        latest_date = max(latest_date or "", price_latest or "", share_latest or "")
         # last/prev 保持用有份额的行（funds.latest 是份额数值）
         last = valid_share[-1] if valid_share else {}
         prev = valid_share[-2] if len(valid_share) >= 2 else {}
-        # 溢价率 = 收盘价 / 净值 - 1（纳指 QDII 基金净值滞后 1 个交易日）
-        premium = None; nav_date = None
-        if code in nav_map and nav_map[code] is not None:
-            nav = nav_map[code]
-            cl = last.get("close") or closes[code].get(last.get("date", ""))
-            if cl: premium = round((cl / nav - 1) * 100, 2)
-            nav_date = last.get("date")
+        premiums = prem_map.get(code, {})
+        nav_date = max(premiums, default=None)
+        premium = premiums.get(nav_date)
+        nav = nav_map.get(code, {}).get(nav_date)
         funds[code] = {"code": code, "name": name_map[code], "color": color_map[code],
                        "exchange": exch, "url": "",
                        "latest": last.get("share"), "latestDate": last.get("date"),
@@ -299,7 +311,7 @@ def main():
                        "prevShare": prev.get("share"),
                        "scale": round(last.get("share",0)*last.get("close",0),2) if last.get("share") and last.get("close") else None,
                        "prevScale": round(prev.get("share",0)*prev.get("close",0),2) if prev.get("share") and prev.get("close") else None,
-                       "premium": premium, "navDate": nav_date,
+                       "premium": premium, "navDate": nav_date, "nav": nav,
                        "count": len(valid_share)}
 
     # TOTAL
@@ -339,53 +351,6 @@ def main():
 
 
     # ========== 月度聚合（每年 1 行 + 每月 1 行） ==========
-    def calc_monthly_table(series, start_year=2023):
-        """聚合年度/月度份额变化：月末份额 + 规模 + 净申购 + 净流入"""
-        import calendar
-        monthly = []
-        codes_except_total = [c for c in codes]
-        # 每年每月聚合
-        # 年份倒序：最新年份在最上面（原为升序，最新一年的数据被压在 50 多行表格底部）
-        years = sorted(set(r["date"][:4] for r in series["TOTAL"] if (r.get("share") or 0) > 0), reverse=True)
-        for y in years:
-            valid_this_year = [r for r in series["TOTAL"] if r["date"].startswith(y) and (r.get("share") or 0) > 0]
-            if not valid_this_year: continue
-            # 年小计：年度首末份额差 = 年份额变化
-            year_start = valid_this_year[0]; year_end = valid_this_year[-1]
-            year_flows = [r["flow"] for r in valid_this_year if r.get("flow") is not None]
-            year_complete = len(year_flows) == len(valid_this_year)
-            year_flow = sum(year_flows) if year_complete else None
-            year_flow_in = sum(max(0, f) for f in year_flows) if year_complete else None
-            year_flow_out = sum(min(0, f) for f in year_flows) if year_complete else None
-            monthly.append({"period": f"▸{y} 年", "days": len(valid_this_year),
-                            "shareStart": round(year_start["share"],2), "shareEnd": round(year_end["share"],2),
-                            "shareChg": round(year_end["share"]-year_start["share"],2),
-                            "scaleEnd": round(year_end["share"]*(year_end.get("close") or 0),2) if year_end.get("close") else None,
-                            "scaleChg": None,
-                            "flow": round(year_flow,2) if year_flow is not None else None,
-                            "flowIn": round(year_flow_in,2) if year_flow_in is not None else None,
-                            "flowOut": round(-year_flow_out,2) if year_flow_out is not None else None,
-                            "chgPct": round((year_end["share"]/year_start["share"]-1)*100,2) if year_start["share"] else None})
-            # 每月
-            for m in range(12, 0, -1):
-                last_day = calendar.monthrange(int(y), m)[1]
-                m_str = f"{y}-{m:02d}"
-                valid_this_month = [r for r in valid_this_year if r["date"].startswith(m_str)]
-                if not valid_this_month: continue
-                ms = valid_this_month[0]; me = valid_this_month[-1]
-                month_flows = [r["flow"] for r in valid_this_month if r.get("flow") is not None]
-                month_complete = len(month_flows) == len(valid_this_month)
-                mf = sum(month_flows) if month_complete else None
-                mfi = sum(max(0, f) for f in month_flows) if month_complete else None
-                monthly.append({"period": f"{m} 月 ({len(valid_this_month)}个交易日)", "days": len(valid_this_month),
-                                "shareStart": round(ms["share"],2), "shareEnd": round(me["share"],2),
-                                "shareChg": round(me["share"]-ms["share"],2),
-                                "scaleEnd": round(me["share"]*(me.get("close") or 0),2) if me.get("close") else None,
-                                "flow": round(mf,2) if mf is not None else None,
-                                "flowIn": round(mfi,2) if mfi is not None else None,
-                                "chgPct": round((me["share"]/ms["share"]-1)*100,2) if ms["share"] else None})
-        return monthly
-
     monthly_table = calc_monthly_table(series)
 
     # ========== 异常区间识别（全部在后端算好，前端只做展示与区间过滤） ==========
@@ -513,41 +478,39 @@ def main():
             print(f"[区间] ERR {e}")
 
     # ========== banner 统计 ==========
+    # 所有规模都以同一交易日为准，不能用零或其他日期补足部分缺失的篮子。
     banner_stats = {}
-    try:
-        t = funds["TOTAL"]
-        # latest_date 已在上面循环里算好（取价格的最新日期），不要覆盖
-        latest_share = t.get("latest") or 0
-        total_scale = t.get("scale") or 0
-        # 规模占比（各 ETF scale 之和）
-        fund_scales = [(c, (funds[c].get("scale") or 0)) for c in codes]
-        fund_scales.sort(key=lambda x: -x[1])
+    current = total_rows[-1]
+    fund_scales = []
+    for code in codes:
+        row = series[code][-1]
+        if row["share"] is not None and row["close"] is not None:
+            fund_scales.append((code, row["share"] * row["close"]))
+    if len(fund_scales)==len(codes):
+        fund_scales.sort(key=lambda item: -item[1])
         total_scale = sum(s for _, s in fund_scales)
         top3_scale = sum(s for _, s in fund_scales[:3])
         banner_stats["scaleTop3"] = round(top3_scale / total_scale * 100, 1) if total_scale else None
-        # 近 1 月净流入
-        valid_all = [r for r in series["TOTAL"] if (r.get("share") or 0) > 0]
-        last30 = valid_all[-22:] if len(valid_all) >= 22 else valid_all
-        banner_stats["flowMonth"] = round(sum(r.get("flow",0) for r in last30 if r.get("flow") is not None), 2)
-        # 近一年份额变化
-        last_year = valid_all[-250:] if len(valid_all) >= 250 else valid_all
-        if last_year:
-            banner_stats["shareYrStart"] = round(last_year[0]["share"], 2)
-            banner_stats["shareYrEnd"] = round(last_year[-1]["share"], 2)
-            banner_stats["shareYrChg"] = round(last_year[-1]["share"] - last_year[0]["share"], 2)
-        # 合计规模（所有 fund scale 之和，不是 TOTAL.scale，因为 TOTAL 没 close）
-        banner_stats["totalScale"] = round(sum((funds[c].get("scale") or 0) for c in codes), 2)
-        banner_stats["totalShare"] = round(latest_share, 2)
-        banner_stats["codesTop"] = fund_scales[:3]
-    except Exception as e:
-        pass
+        banner_stats["totalScale"] = round(total_scale, 2)
+        banner_stats["codesTop"] = [(c, round(s, 2)) for c, s in fund_scales[:3]]
+    banner_stats["totalShare"] = round(current["share"], 2) if current["share"] is not None else None
+    end_date = pd.Timestamp(current["date"])
+    month_start = (end_date - pd.DateOffset(months=1)).strftime("%Y-%m-%d")
+    flows = [r["flow"] for r in total_rows if r["date"] > month_start]
+    banner_stats["flowMonth"] = round(sum(flows), 2) if flows and None not in flows else None
+    year_start = (end_date - pd.DateOffset(years=1)).strftime("%Y-%m-%d")
+    base = next((r["share"] for r in reversed(total_rows) if r["date"] <= year_start), None)
+    if base is not None and current["share"] is not None:
+        banner_stats["shareYrStart"] = round(base, 2)
+        banner_stats["shareYrEnd"] = round(current["share"], 2)
+        banner_stats["shareYrChg"] = round(current["share"] - base, 2)
 
     cfg = {"config": {"codes": codes,
                       "indexGroups": GROUPS,
                       "group": target,
                       "groupTitle": f"{'官军资金监控 · 10只宽基ETF' if target=='official' else '纳指 ETF'}",
                       "ratio": "", "latest": latest_date or dates[-1], "start": START,
-                      "tradingDays": len([r for r in series[codes[0]] if r.get("share") is not None]),
+                      "tradingDays": len(total_rows),
                       "shareSource": "上交所ETF规模日频 + 深交所基金规模日频（当日清算后）",
                       "priceSource": "新浪财经 · ETF历史行情（不复权收盘价）"},
            "funds": {k:v for k,v in funds.items() if k!="TOTAL"},

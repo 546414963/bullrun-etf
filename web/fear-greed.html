@@ -47,8 +47,9 @@
 
 @media(max-width:620px){.history-factors{grid-template-columns:1fr}.chart,.momentum-chart{height:310px}.history-chart-card{padding:10px}}
 </style>
+<link rel="stylesheet" href="dashboard.css?v=1">
 </head>
-<body><main class="wrap">
+<body class="fear-greed"><main class="wrap">
 <header><h1>恐慌与贪婪指数</h1><p>衡量美国股市的市场情绪 · 0 为极度恐慌，100 为极度贪婪</p></header>
 <section class="panel hero">
 <div class="gaugebox"><div class="gauge-frame"><div id="gauge" class="gauge" aria-label="CNN 恐慌与贪婪指数仪表盘"></div><div class="gauge-center"><div id="score" class="score">—</div><div id="rating" class="rating">等待数据</div></div></div><div id="updated" class="updated">数据更新：—</div></div>
@@ -56,11 +57,11 @@
 </section>
 <section class="panel"><h2>市场情绪指标</h2>
 <article class="momentum-card current-momentum">
-  <div class="momentum-head"><div><b>市场动能</b><span>S&amp;P 500 与 125 日移动均线 · 当前指标分</span></div><div class="momentum-current"><b id="momentum-score">—</b><span id="momentum-rating" class="momentum-rating">等待数据</span></div></div>
+  <div class="momentum-head"><div><b>市场动能</b><span>S&amp;P 500 与 125 日移动均线</span></div><div class="momentum-current"><b id="momentum-score">—</b><span id="momentum-rating" class="momentum-rating">等待数据</span></div></div>
   <div class="momentum-kpis"><div class="momentum-kpi"><span>S&amp;P 500</span><b id="sp500-value">—</b></div><div class="momentum-kpi"><span>125 日移动均线</span><b id="sp125-value">—</b></div><div class="momentum-kpi drawdown-kpi"><span>距近一年高点回撤</span><b id="sp500-drawdown">—</b><small id="sp500-peak">高点：—</small></div></div>
   <div class="chart-foot"><small id="momentum-updated">数据更新时间：—</small></div>
 </article><div id="factors" class="factors"></div></section>
-<section class="panel"><div class="history-section-head"><a class="history-link" href="fear-greed-history.html">恐贪历史数据 →</a><h2>历史水平</h2><p class="factor-note">CNN 当前子指标的 0–100 分是情绪评分，不等同统计百分位；历史百分位按所选区间内全部有效原始值排名。</p></div>
+<section class="panel"><div class="history-section-head"><a class="history-link" href="fear-greed-history.html">恐贪历史数据 →</a><h2>历史水平</h2><p class="factor-note">历史百分位按所选区间内的有效原始值排名。</p></div>
 <article class="history-chart-card"><div class="panel-head history-subhead"><h3>恐慌与贪婪指数</h3><div class="ranges" id="ranges"><button type="button" data-days="30">1个月</button><button type="button" data-days="90" class="active">3个月</button><button type="button" data-days="180">6个月</button><button type="button" data-days="365">1年</button><button type="button" data-days="0">全部</button></div></div><div class="threshold-tools" id="thresholds" aria-label="指数档位参考线"><small>五档边界</small><button type="button" data-threshold="25" style="--threshold-color:#c0392b" aria-pressed="true" class="active">25 极度恐慌</button><button type="button" data-threshold="45" style="--threshold-color:#e67e22" aria-pressed="false">45 恐慌</button><button type="button" data-threshold="55" style="--threshold-color:#9b7b22" aria-pressed="true" class="active">55 贪婪</button><button type="button" data-threshold="75" style="--threshold-color:#16874a" aria-pressed="false">75 极度贪婪</button></div><div id="history" class="chart"></div><div class="zoom-dates" id="ranges-dates"></div></article>
 <article class="history-chart-card history-momentum">
   <div class="momentum-head"><div><b>市场动能</b><span>S&amp;P 500 与 125 日移动均线</span></div><div class="momentum-tools"><div class="ranges" id="momentum-ranges"><button type="button" data-days="30">1个月</button><button type="button" data-days="90" class="active">3个月</button><button type="button" data-days="180">6个月</button><button type="button" data-days="365">1年</button><button type="button" data-days="0">全部</button></div></div></div>
@@ -71,5 +72,6 @@
 </section>
 <p class="source">数据来源：<a href="https://edition.cnn.com/markets/fear-and-greed" target="_blank" rel="noopener noreferrer">CNN Fear &amp; Greed Index</a></p>
 </main>
-<script src="echarts.min.js"></script><script src="data_fear_greed.js"></script><script src="fear-greed.js?v=labels5"></script><script src="nav.js"></script>
+<script src="dashboard-dates.js?v=1"></script>
+<script src="echarts.min.js"></script><script src="data_fear_greed.js"></script><script src="fear-greed.js?v=6"></script><script src="nav.js"></script>
 </body></html>

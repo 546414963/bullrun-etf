@@ -9,12 +9,7 @@
   function label(v){return words[String(v||"").toLowerCase()]||v||"—";}
   function color(v){v=Number(v)||0;return v<25?"#c0392b":v<45?"#e67e22":v<55?"#b38a35":v<75?"#6caa66":"#16874a";}
   function rangeCutoff(date,days){
-    if(!days)return null;
-    var months={30:1,90:3,180:6,365:12,1095:36}[days];
-    if(!months)return new Date(new Date(date+"T00:00:00Z").getTime()-days*86400000).toISOString().slice(0,10);
-    var cutoff=new Date(date+"T00:00:00Z"),day=cutoff.getUTCDate();cutoff.setUTCDate(1);cutoff.setUTCMonth(cutoff.getUTCMonth()-months);
-    var lastDay=new Date(Date.UTC(cutoff.getUTCFullYear(),cutoff.getUTCMonth()+1,0)).getUTCDate();cutoff.setUTCDate(Math.min(day,lastDay));
-    return cutoff.toISOString().slice(0,10);
+    return DashboardDates.cutoff(date,{30:1,90:3,180:6,365:12,1095:36}[days]);
   }
   function intervalPercentiles(rows,days,endDate){
     var ordered=(rows||[]).filter(function(p){return p&&p.date&&valid(p.value);}).slice().sort(function(a,b){return a.date.localeCompare(b.date);}),out={};
@@ -94,7 +89,7 @@
       ["看跌/看涨期权","put_call_options"],["市场波动率","market_volatility_vix"],
       ["高收益债需求","junk_bond_demand"],["避险需求","safe_haven_demand"]
     ];
-    document.getElementById("factors").innerHTML=groups.map(function(g){var item=inds[g[1]]||{},n=valid(item.score)?Number(item.score):null;return '<article class="factor"><div class="factor-top"><span>'+g[0]+'</span><span>'+(n===null?"—":label(item.rating))+'</span></div><div class="factor-score">'+(n===null?"—":n.toFixed(1))+'</div><div class="track">'+(n===null?"":'<i class="marker" style="left:'+Math.max(0,Math.min(100,n))+'%"></i>')+'</div></article>';}).join("");
+    document.getElementById("factors").innerHTML=groups.map(function(g){var item=inds[g[1]]||{},n=valid(item.score)?Number(item.score):null;return '<article class="factor"><div class="factor-top"><span>'+g[0]+'</span><span class="factor-rating" style="--tone:'+(n===null?"#667085":color(n))+'">'+(n===null?"—":label(item.rating))+'</span></div><div class="factor-score">'+(n===null?"—":n.toFixed(1))+'</div><div class="track">'+(n===null?"":'<i class="marker" style="left:'+Math.max(0,Math.min(100,n))+'%"></i>')+'</div></article>';}).join("");
     var historyGroups=[
       ["股价强度",["stock_price_strength"]],["市场宽度",["stock_price_breadth"]],
       ["看跌/看涨期权",["put_call_options"]],["市场波动率",["market_volatility_vix","market_volatility_vix_50"]],
@@ -107,8 +102,7 @@
     factorCharts.forEach(function(c){if(c&&!c.isDisposed())c.dispose();});factorCharts=[];
     var percentileMode=factorHistoryMode==="percentile";
     document.getElementById("history-factors").innerHTML=groups.map(function(g,i){
-      var latest=g[1].map(function(key){var rows=(inds[key]||{}).series||[],p=rows.length?rows[rows.length-1]:null;if(!p||!valid(p.value))return "";var text=INDICATOR_CHART_NAMES[key]+"："+Number(p.value).toLocaleString("zh-CN",{maximumFractionDigits:4});if(percentileMode){var rank=intervalPercentiles(rows,factorHistoryDays,p.date)[p.date];text+=" · "+(valid(rank)?Number(rank).toFixed(1)+"%":"无有效区间");}return '<span>'+text+'</span>';}).filter(Boolean).join("　·　");
-      return '<article class="history-factor"><div class="history-factor-head"><b>'+g[0]+'</b></div><div class="history-factor-latest">最新原始值：'+(latest||"—")+'</div><div class="factor-plot"><div class="history-factor-chart" id="history-factor-chart-'+i+'"></div></div><div class="history-factor-dates" id="history-factor-dates-'+i+'"></div></article>';
+      return '<article class="history-factor"><div class="history-factor-head"><b>'+g[0]+'</b></div><div class="history-factor-latest"></div><div class="factor-plot"><div class="history-factor-chart" id="history-factor-chart-'+i+'"></div></div><div class="history-factor-dates" id="history-factor-dates-'+i+'"></div></article>';
     }).join("");
     groups.forEach(function(g,i){
       var sets=g[1].map(function(key){var rows=(inds[key]||{}).series||[];return {key:key,rows:rows};});
@@ -117,6 +111,14 @@
       var percentiles={};if(percentileMode)sets.forEach(function(set){percentiles[set.key]=intervalPercentiles(set.rows,factorHistoryDays,chartEnd);});
       if(percentileMode)dates=dates.filter(function(date){return sets.some(function(set){return valid(percentiles[set.key][date]);});});
       var host=document.getElementById("history-factor-chart-"+i),range=document.getElementById("history-factor-dates-"+i);
+      var latest=sets.map(function(set){
+        var value=byDate[chartEnd] && byDate[chartEnd][set.key];
+        var text=INDICATOR_CHART_NAMES[set.key]+" "+(valid(value)?value.toLocaleString("zh-CN",{maximumFractionDigits:4}):"—");
+        var rank=percentileMode && percentiles[set.key][chartEnd];
+        if(percentileMode && valid(rank))text+=" · "+Number(rank).toFixed(1)+"%";
+        return text;
+      });
+      host.closest(".history-factor").querySelector(".history-factor-latest").textContent=latest.join("　");
       if(!dates.length){host.style.display="none";return;}
       range.innerHTML="<span>"+dates[0]+"</span><span>"+dates[dates.length-1]+"</span>";
       var q=percentileMode?null:intervalQuantiles(sets[0].rows,factorHistoryDays,chartEnd);
@@ -149,7 +151,7 @@
   var INDICATOR_CHART_NAMES={stock_price_strength:"新高/新低",stock_price_breadth:"市场宽度",put_call_options:"看跌/看涨",market_volatility_vix:"VIX",market_volatility_vix_50:"VIX 50日均线",junk_bond_demand:"高收益债利差",safe_haven_demand:"股债表现差"};
   function zoomWindow(dates,days){
     if(!dates.length||!days)return {start:0,end:100};
-    var last=new Date(dates[dates.length-1]+"T00:00:00Z"),cutoff=new Date(last.getTime()-days*86400000).toISOString().slice(0,10),first=0;
+    var cutoff=rangeCutoff(dates[dates.length-1],days),first=0;
     while(first<dates.length&&dates[first]<cutoff)first++;
     return {start:Math.max(0,Math.min(100,first*100/Math.max(1,dates.length-1))),end:100};
   }
@@ -189,20 +191,28 @@
     if(!labels.children.length)labels.append(document.createElement("time"),document.createElement("time"));
     labels.firstElementChild.textContent=dates[start];
     labels.lastElementChild.textContent=dates[end];
-    var span=(new Date(dates[end]+"T00:00:00Z")-new Date(dates[start]+"T00:00:00Z"))/86400000,buttons=document.getElementById(elementId).querySelectorAll("button[data-days]"),matched=0;
-    buttons.forEach(function(button){var days=Number(button.dataset.days),isMatch=days===0?start===0&&end>=last-1:Math.abs(span-days)<=Math.max(7,days*.08);button.classList.toggle("active",isMatch);if(isMatch)matched++;});
-    if(matched>1)buttons.forEach(function(button){if(Number(button.dataset.days)===0)button.classList.remove("active");});
+    document.getElementById(elementId).querySelectorAll("button[data-days]").forEach(function(button){
+      var days=Number(button.dataset.days);
+      var expected=Math.round(zoomWindow(dates,days).start*last/100);
+      button.classList.toggle("active",end===last && start===expected && (start>0 || !days));
+    });
   }
   function renderMomentum(days){
     if(days===undefined)days=90;
     var inds=data.indicators||{},sp=inds.market_momentum_sp500||{},ma=inds.market_momentum_sp125||{},s1=sp.series||[],s2=ma.series||[];
     var badge=document.getElementById("momentum-rating");
     if(valid(sp.score)){document.getElementById("momentum-score").textContent=Number(sp.score).toFixed(1);badge.textContent=label(sp.rating);badge.style.color=color(sp.score);badge.style.background=color(sp.score)+"14";}
-    var latest1=s1.length?s1[s1.length-1].value:null,latest2=s2.length?s2[s2.length-1].value:null;
+    var current=s1[s1.length-1],latest1=current&&current.value;
+    var average=current && s2.find(function(p){return p.date===current.date;});
+    var latest2=average && average.value;
     document.getElementById("sp500-value").textContent=valid(latest1)?Math.round(latest1).toLocaleString("en-US"):"—";
     document.getElementById("sp125-value").textContent=valid(latest2)?Math.round(latest2).toLocaleString("en-US"):"—";
-    var oneYear=s1.slice(-260),peak=oneYear.reduce(function(best,p){return !best||Number(p.value)>Number(best.value)?p:best;},null),current=s1[s1.length-1];
-    var drawdown=peak&&current&&Number(peak.value)>0?(Number(current.value)/Number(peak.value)-1)*100:null;
+    var cutoff=current && rangeCutoff(current.date,365);
+    var peak=s1.reduce(function(best,p){
+      if(!valid(p.value)||p.date<cutoff||p.date>current.date)return best;
+      return !best||Number(p.value)>=Number(best.value)?p:best;
+    },null);
+    var drawdown=peak&&current&&valid(current.value)&&Number(peak.value)>0?(Number(current.value)/Number(peak.value)-1)*100:null;
     document.getElementById("sp500-drawdown").textContent=drawdown===null?"—":(drawdown<-.05?"−"+Math.abs(drawdown).toFixed(1):"0.0")+"%";
     document.getElementById("sp500-peak").textContent=peak?"高点 "+Math.round(peak.value).toLocaleString("en-US")+" · "+peak.date:"高点：—";
     var updated=data.updated?new Date(data.updated):null;

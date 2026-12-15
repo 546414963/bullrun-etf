@@ -29,8 +29,9 @@ section{background:white;border:1px solid var(--line);border-radius:12px;padding
 .history-data-table thead th:first-child{z-index:2}
 .source{text-align:center;font-size:12px;color:var(--ink2)}
 @media(max-width:760px){main,section{padding:10px}.history-data-summary{grid-template-columns:1fr}}
-</style></head>
-<body><main>
+</style><link rel="stylesheet" href="dashboard.css?v=1">
+</head>
+<body class="fear-greed-history"><main>
 <a href="fear-greed.html">← 返回恐慌与贪婪指数</a>
 <h1>恐贪历史数据</h1>
 <section>
@@ -38,6 +39,6 @@ section{background:white;border:1px solid var(--line);border-radius:12px;padding
 <p class="source">数据来源：<a href="https://edition.cnn.com/markets/fear-and-greed" target="_blank" rel="noopener noreferrer">CNN Fear &amp; Greed Index</a></p>
 </main>
 <script src="data_fear_greed.js"></script>
-<script src="fear-greed-history.js"></script>
+<script src="fear-greed-history.js?v=2"></script>
 <script src="nav.js"></script>
 </body></html>

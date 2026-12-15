@@ -93,24 +93,27 @@
   @media(max-width:680px){ .fund-table{font-size:10px;} }
 </style>
 <link rel="stylesheet" href="nav.css">
+<link rel="stylesheet" href="dashboard.css?v=1">
 </head>
-<body>
+<body class="nasdaq">
 <div class="wrap">
   <header>
-    <h1>ETF 份额追踪 · 纳指</h1>
+    <h1>纳指 ETF 份额追踪</h1>
     <p id="subtitle">—</p>
   </header>
 
-  <div class="banner">
-    <h2 id="bannerTitle">纳指 ETF · 规模前五</h2>
-    <span class="meta" id="bannerMeta">—</span>
-  </div>
+  <section class="nas-kpis" aria-label="纳指 ETF 汇总">
+    <div>合计份额 <small>亿份</small><strong id="nasShare">—</strong></div>
+    <div>合计规模 <small>亿元</small><strong id="nasScale">—</strong></div>
+    <div>前三只规模占比<strong id="nasTop">—</strong></div>
+  </section>
 
   <table class="fund-table" id="fundTable"></table>
+  <p class="table-note">净值和溢价率按表中标注日配对，≈ 表示由同日溢价率反推的净值。点击基金行可切换下方曲线。</p>
 
   <div class="panel" style="margin-top:16px;">
     <h2 id="premHeader" class="fold-head">
-      <span class="fold-caret" id="premCaret">▾</span>每日溢价率 — <span class="hl" id="premFundName">（广发）</span>
+      <span class="fold-caret" id="premCaret">▾</span>每日溢价率 <span class="hl" id="premFundName">（广发）</span>
       <span class="legend-inline" id="premChips"></span>
     </h2>
     <div id="premBody" class="fold-body">
@@ -135,7 +138,7 @@
   </div>
 
   <div class="panel">
-    <h2 class="fold-head"><span class="fold-caret">▾</span>总份额变化曲线
+    <h2 class="fold-head"><span class="fold-caret">▾</span>各基金份额走势
       <span class="off-ranges" id="shareRanges">
         <button type="button" data-r="6m">近半年</button>
         <button type="button" data-r="1y">近一年</button>
@@ -153,14 +156,16 @@
     <h2 id="monthlyTitle" class="fold-head"><span class="fold-caret">▾</span>月度份额变化 — <span class="hl">5只合计份额</span></h2>
     <div class="fold-body">
       <table class="data-table monthly-table" id="monthlyTable"></table>
+      <p class="table-note">份额单位为亿份。缺少上期末份额时不算变化，任一交易日缺数据时不汇总该期净申购。</p>
     </div>
   </div>
 
 </div>
 
+<script src="dashboard-dates.js?v=1"></script>
 <script src="echarts.min.js"></script>
 <script src="data_etf_nasdaq.js?v=7"></script>
-<script src="etf-app.js?v=35"></script>
+<script src="etf-app.js?v=36"></script>
 <script src="panel-fold.js"></script>
 <script src="nav.js"></script>
 </body>

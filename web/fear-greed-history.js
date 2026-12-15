@@ -26,7 +26,7 @@
   function renderFullHistoryTable(){
 
     var rowsByDate={};HISTORY_DATA_SPECS.forEach(function(spec){rowsForHistorySpec(spec).forEach(function(p){if(!p||!p.date||!valid(p.value))return;rowsByDate[p.date]=rowsByDate[p.date]||{};rowsByDate[p.date][spec.key]=p.value;if(spec.key==="headline")rowsByDate[p.date].rating=p.rating;});});
-    var dates=Object.keys(rowsByDate).sort(),head='<tr><th>日期</th><th>综合指数</th><th>档位</th>'+HISTORY_DATA_SPECS.slice(1).map(function(spec){return '<th>'+spec.name+'</th>';}).join("")+'</tr>',body=dates.map(function(date){var row=rowsByDate[date];return '<tr><td>'+date+'</td><td>'+historyValueText(row.headline)+'</td><td>'+label(row.rating)+'</td>'+HISTORY_DATA_SPECS.slice(1).map(function(spec){return '<td>'+historyValueText(row[spec.key])+'</td>';}).join("")+'</tr>';}).join("");
+    var dates=Object.keys(rowsByDate).sort(),head='<tr><th>日期</th><th>综合指数</th><th>档位</th>'+HISTORY_DATA_SPECS.slice(1).map(function(spec){return '<th>'+spec.name+'</th>';}).join("")+'</tr>',body=dates.slice().reverse().map(function(date){var row=rowsByDate[date];return '<tr><td>'+date+'</td><td>'+historyValueText(row.headline)+'</td><td>'+label(row.rating)+'</td>'+HISTORY_DATA_SPECS.slice(1).map(function(spec){return '<td>'+historyValueText(row[spec.key])+'</td>';}).join("")+'</tr>';}).join("");
     var table=document.getElementById("all-history-table");if(table)table.innerHTML='<thead>'+head+'</thead><tbody>'+body+'</tbody>';
     var count=document.getElementById("history-row-count");if(count)count.textContent="共 "+dates.length.toLocaleString("zh-CN")+" 个日期";
 

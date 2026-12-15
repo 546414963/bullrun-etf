@@ -40,7 +40,7 @@ jobs:
       - run: npm install -g wrangler
 
       # ============ 采集阶段 ============
-      # 定时/手动运行负责刷新数据；代码 push 只部署仓库中的现有静态数据。
+      # 定时/手动运行负责刷新数据，代码 push 只部署静态文件。
       - name: Run collector (official + nasdaq)
         if: github.event_name != 'push'
         run: |
@@ -143,6 +143,40 @@ jobs:
           PYEOF
 
       # ============ 部署阶段 ============
+      - name: Keep newer published ETF snapshots on push
+        if: github.event_name == 'push'
+        run: |
+          python3 << 'PYEOF'
+          import json, re
+          from datetime import date
+          from pathlib import Path
+          from urllib.request import urlopen
+
+          def snapshot(raw, variable):
+              match = re.fullmatch(rf"\s*window\.{variable}\s*=\s*(\{{.*\}})\s*;\s*", raw, re.S)
+              if not match:
+                  raise ValueError(f"Invalid static archive: {variable}")
+              data = json.loads(match[1])
+              latest = date.fromisoformat(data["config"]["latest"])
+              if latest > date.today() or not data["series"]["TOTAL"]:
+                  raise ValueError(f"Invalid date or missing totals: {variable}")
+              return latest, data
+
+          for name in ("official", "nasdaq"):
+              path = Path(f"web/data_etf_{name}.js")
+              variable = f"ETF_{name.upper()}_CONFIG"
+              local_date, local = snapshot(path.read_text(), variable)
+              with urlopen(f"https://bullrun-c80.pages.dev/{path.name}", timeout=20) as response:
+                  live_date, live = snapshot(response.read().decode("utf-8"), variable)
+              print(f"{name}: repository={local_date}, published={live_date}")
+              if live_date >= local_date:
+                  for code in local["config"]["codes"]:
+                      if not live["series"].get(code) or not live["funds"].get(code):
+                          raise ValueError(f"Incomplete published snapshot: {code}")
+                  payload = json.dumps(live, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+                  path.write_text(f"window.{variable} = {payload};")
+          PYEOF
+
       - name: Preserve latest CNN data
         run: |
           tmp=$(mktemp)
