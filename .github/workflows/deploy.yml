@@ -147,10 +147,9 @@ jobs:
         if: github.event_name == 'push'
         run: |
           python3 << 'PYEOF'
-          import json, re
+          import json, re, subprocess
           from datetime import date
           from pathlib import Path
-          from urllib.request import urlopen
 
           def snapshot(raw, variable):
               match = re.fullmatch(rf"\s*window\.{variable}\s*=\s*(\{{.*\}})\s*;\s*", raw, re.S)
@@ -165,16 +164,19 @@ jobs:
           for name in ("official", "nasdaq"):
               path = Path(f"web/data_etf_{name}.js")
               variable = f"ETF_{name.upper()}_CONFIG"
-              local_date, local = snapshot(path.read_text(), variable)
-              with urlopen(f"https://bullrun-c80.pages.dev/{path.name}", timeout=20) as response:
-                  live_date, live = snapshot(response.read().decode("utf-8"), variable)
+              local_date, local = snapshot(path.read_text(encoding="utf-8"), variable)
+              raw = subprocess.check_output([
+                  "curl", "--fail", "--silent", "--show-error", "--location", "--max-time", "20",
+                  f"https://bullrun-c80.pages.dev/{path.name}",
+              ])
+              live_date, live = snapshot(raw.decode("utf-8"), variable)
               print(f"{name}: repository={local_date}, published={live_date}")
               if live_date >= local_date:
                   for code in local["config"]["codes"]:
                       if not live["series"].get(code) or not live["funds"].get(code):
                           raise ValueError(f"Incomplete published snapshot: {code}")
                   payload = json.dumps(live, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-                  path.write_text(f"window.{variable} = {payload};")
+                  path.write_text(f"window.{variable} = {payload};", encoding="utf-8")
           PYEOF
 
       - name: Preserve latest CNN data
