@@ -26,16 +26,9 @@
     {id:'nasdaq',   label:'纳指ETF', color:'#1fc7b0', icon:ICONS.nasdaq, route:'nasdaq.html',
      match:['nasdaq.html']},
     {id:'feargreed', label:'恐慌与贪婪', color:'#f59042', icon:ICONS.etf, route:'fear-greed.html',
-     match:['fear-greed.html']},
+     match:['fear-greed.html','fear-greed-history.html']},
     {id:'industry', label:'行业ETF', color:'#e0457b', icon:ICONS.industry, route:'industry_metal.html',
      match:['industry_metal.html','industry_power.html','industry_coal.html']},
-    {id:'aluminum', label:'电解铝', color:'#f59042', icon:ICONS.aluminum, route:'mysteel.html',
-     match:['index.html','mysteel.html','smm.html','price.html','production.html','trade.html']},
-    {id:'coal',     label:'煤黑子', color:'#8ea0b8', icon:ICONS.coal, route:'coal.html',
-     match:['coal.html','shanxi.html','coal_output.html']},
-    {id:'ludinggong', label:'公公帖子集', color:'#e4574c', icon:ICONS.ludinggong, route:'ludinggong.html',
-     match:['ludinggong.html']},
-    {id:'weibo', label:'关注微博', color:'#e4574c', icon:ICONS.weibo, route:'https://weibo.com/u/2318408592', external:true, highlight:true}
   ];
 
   var KEY_COLLAPSE='sideNav.collapsed';

@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
+<meta name="robots" content="index,follow">
+<title>恐贪历史数据 | CycWatch</title>
+<link rel="stylesheet" href="nav.css">
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--line:#e6e9ef;--ink:#1f2733;--ink2:#5b6675;--ink3:#93a0b0;--fear:#d94b3a;--greed:#18a058}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px "Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1380px;margin:auto;padding:24px 20px}
+a{color:#35688b;text-decoration:none}
+h1{font-size:24px;margin:16px 0}
+section{background:white;border:1px solid var(--line);border-radius:12px;padding:16px}
+.history-data-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}.history-stat{display:flex;flex-direction:column;gap:3px;min-width:0;padding:8px 10px;background:white;border:1px solid #e9edf2;border-radius:7px;font-size:10px;color:var(--ink2)}.history-stat b{color:var(--ink);font-size:11px}.history-stat small{font-size:9px;line-height:1.5;color:var(--ink3);overflow-wrap:anywhere}.history-data-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 0 8px;color:#34516d;font-size:13px}.history-data-heading small{font-size:10px;font-weight:500;color:var(--ink2)}.history-data-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin:8px 0}.history-data-actions button{border:1px solid #d6e0e9;background:#fff;color:#345b7a;border-radius:6px;padding:5px 9px;font-family:inherit;font-size:10px;font-weight:600;cursor:pointer}.history-data-table-wrap{max-height:460px;overflow:auto;border:1px solid #e6eaf0;border-radius:6px;background:white}.history-data-table{border-collapse:collapse;min-width:1300px;width:100%;font-size:10px;font-variant-numeric:tabular-nums}.history-data-table th,.history-data-table td{padding:5px 8px;border-bottom:1px solid #edf0f4;text-align:right;white-space:nowrap}.history-data-table th{position:sticky;top:0;z-index:1;background:#f2f5f8;color:#536274}.history-data-table th:first-child,.history-data-table td:first-child{text-align:left}.history-data-table tbody tr:hover{background:#f7faff}
+.history-data-summary{margin-top:0}
+.history-stat,.history-stat small,.history-data-table,.history-data-actions button{font-size:12px}
+.history-stat b,.history-data-heading{font-size:14px}
+.history-stat small{color:#65748a}
+.history-data-heading{margin:0;flex-wrap:wrap}
+.history-data-heading small{font-size:12px;margin-right:auto}
+.history-data-table-wrap{max-height:65vh}
+.history-data-table tr>:first-child{position:sticky;left:0;background:#f2f5f8}
+.history-data-table thead th:first-child{z-index:2}
+.source{text-align:center;font-size:12px;color:var(--ink2)}
+@media(max-width:760px){main,section{padding:10px}.history-data-summary{grid-template-columns:1fr}}
+</style></head>
+<body><main>
+<a href="fear-greed.html">← 返回恐慌与贪婪指数</a>
+<h1>恐贪历史数据</h1>
+<section>
+<div class="history-data-summary" id="history-data-summary"></div><h3 class="history-data-heading">完整历史数据 <small id="history-row-count"></small></h3><div class="history-data-actions"><button type="button" id="download-history-csv">下载 CSV</button></div><div class="history-data-table-wrap"><table class="history-data-table" id="all-history-table"></table></div></section>
+<p class="source">数据来源：<a href="https://edition.cnn.com/markets/fear-and-greed" target="_blank" rel="noopener noreferrer">CNN Fear &amp; Greed Index</a></p>
+</main>
+<script src="data_fear_greed.js"></script>
+<script src="fear-greed-history.js"></script>
+<script src="nav.js"></script>
+</body></html>
