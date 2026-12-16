@@ -29,8 +29,9 @@
   var cur='1y';  /* 默认近一年（与原站一致） */
   var hoverDate=null;
 
-  console.log('[official] build v1.28');
-  document.getElementById('subtitle').textContent='交易所每日清算后份额 · 数据区间：'+C.start+' ~ '+C.latest+'（共 '+C.tradingDays+' 个交易日）';
+  console.log('[official] build v1.30');
+  DashboardDates.show(activeDate());
+  document.getElementById('subtitle').textContent='交易所每日清算后份额 · 自 '+C.start+' 起，共 '+C.tradingDays+' 个交易日';
   function activeDate(){
     return hoverDate || C.latest || (TOTAL[TOTAL.length-1]||{}).date;
   }
@@ -144,7 +145,7 @@
     var bigRows=rows.filter(function(r){return r.flow!=null && isDrop(r);});
     chart.setOption({
       animationDuration:400,
-      grid:{left:10,right:18,top:32,bottom:38,containLabel:true},
+      grid:{left:10,right:18,top:32,bottom:50,containLabel:true},
       tooltip:{trigger:'axis',axisPointer:{type:'shadow'},confine:true,
         backgroundColor:'rgba(255,255,255,0.98)',borderColor:'rgb(224,229,236)',borderWidth:1,
         textStyle:{color:'#1f2733',fontSize:12,fontFamily:'Microsoft YaHei'},
@@ -165,7 +166,7 @@
       yAxis:{type:'value',name:'亿元',nameTextStyle:{color:'#7c8796',fontSize:10},
         axisLine:{show:false},axisTick:{show:false},axisLabel:{color:'#7c8796',fontSize:10},
         splitLine:{lineStyle:{color:'#eef1f5',type:'dashed'}}},
-      dataZoom:[{type:'slider',height:15,bottom:10,showDetail:false,borderColor:'#e6e9ef',
+      dataZoom:[{type:'slider',height:24,bottom:10,showDetail:false,borderColor:'#e6e9ef',
         fillerColor:'rgba(192,57,43,.12)',handleSize:'110%',
         handleStyle:{color:'#c0392b',borderColor:'#a93226'},moveHandleStyle:{color:'#c0392b'},
         moveHandleSize:5,brushSelect:false,showDataShadow:false,start:0,end:100}],
@@ -193,7 +194,7 @@
     document.getElementById('offRange').textContent=period+' · '+vis.length+' 个交易日';
     var coverage=known.length===vis.length?'累计净申购':'有数据的 '+known.length+' 天净申购';
     document.getElementById('offSignal').textContent=coverage+' '+(known.length?sgn(cum,2)+' 亿元':'—')
-      +' · 510300 收盘跌幅 ≥ 2% 的交易日 '+vis.filter(isDrop).length+' 天（橙点）';
+      +' · 沪深300指数 ETF 收盘跌幅 ≥ 2% 的交易日 '+vis.filter(isDrop).length+' 天（橙点）';
     renderTable();
     renderSegments();
     drawBands();
@@ -358,7 +359,8 @@
   function recalcSegments(){
     var value=Number(thrInput.value);
     if(!Number.isFinite(value)||value<=0){ value=80; thrInput.value='80'; }
-    appliedThr=value;
+    appliedThr=nearestThr(value) ?? value;
+    thrInput.value=String(appliedThr);
     renderSegments();
     drawBands();
   }

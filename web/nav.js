@@ -50,7 +50,8 @@
       : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/><path d="m10 6-6 6 6 6"/></svg>';
   }
 
-  var collapsed = lsGet(KEY_COLLAPSE)==='1';
+  var narrow = window.matchMedia('(max-width:860px)');
+  var collapsed = narrow.matches || lsGet(KEY_COLLAPSE)==='1';
 
   function currentId(){
     var f=file(), found=null;
@@ -387,15 +388,29 @@
   }
   function applyCollapse(){
     document.body.classList.toggle('nav-collapsed', collapsed);
-    var t=document.getElementById('navToggle'); if(t) t.innerHTML=toggleSvg();
+    var t=document.getElementById('navToggle');
+    if(t){ t.innerHTML=toggleSvg(); t.setAttribute('aria-expanded',String(!collapsed)); }
     fireResize(280);
   }
 
   function bind(){
     var toggle=document.getElementById('navToggle');
     if(toggle) toggle.addEventListener('click',function(){
-      collapsed=!collapsed; lsSet(KEY_COLLAPSE, collapsed?'1':'0'); applyCollapse();
+      collapsed=!collapsed;
+      if(!narrow.matches) lsSet(KEY_COLLAPSE, collapsed?'1':'0');
+      applyCollapse();
     });
+    narrow.addEventListener('change',function(){
+      collapsed=narrow.matches || lsGet(KEY_COLLAPSE)==='1';
+      applyCollapse();
+    });
+    function dismiss(){
+      if(narrow.matches && !collapsed){ collapsed=true; applyCollapse(); }
+    }
+    document.addEventListener('click',function(e){
+      if(!e.composedPath().includes(document.getElementById('sideNav'))) dismiss();
+    });
+    document.addEventListener('keydown',function(e){ if(e.key==='Escape') dismiss(); });
 
     /* 分组折叠：折叠态下先展开侧栏，再展开该分组 */
     document.querySelectorAll('.nav-group-head[data-toggle]').forEach(function(a){

@@ -155,14 +155,8 @@ body.nav-collapsed .nav-foot .avatar{width:26px; height:26px;}
 
 @media(max-width:860px){
   body{padding-left:var(--nav-w-mini);}
-  #sideNav{width:var(--nav-w-mini);}
-  .nav-head{height:58px; padding:0; justify-content:center;}
-  .nav-logo,.nav-brand,.nav-section,.nav-label,.foot-txt{display:none;}
-  .nav-toggle{margin-left:0;}
-  .nav-scroll{padding:6px 8px 12px;}
-  .nav-item{justify-content:center; padding:0; height:44px;}
-  .nav-foot{height:52px; justify-content:center; padding:0;}
-  .nav-foot .avatar{width:26px; height:26px;}
+  body:not(.nav-collapsed) #sideNav{box-shadow:8px 0 28px rgba(20,40,70,.18)}
+  .nav-toggle{width:36px;height:36px}
 }
 
 /* ææºç«¯è¡¨æ ¼ç´§åæçï¼ç¼©å°ååæ ¼åè¾¹è·ä¸å­å·ï¼è®©èªéåºé»è¾å°½ééºå¼æ´å¤åã

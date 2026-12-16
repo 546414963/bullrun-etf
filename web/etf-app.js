@@ -71,7 +71,8 @@
   function renderBanner(){
     var scale=fullScale?fundCodes.reduce(function(sum,c){return sum+snapshots[c];},0):null;
     var top=scale?fundCodes.slice(0,3).reduce(function(sum,c){return sum+snapshots[c];},0)/scale:null;
-    document.getElementById('subtitle').textContent=(asOf||'—')+' · '+fundCodes.length+' 只纳指 ETF';
+    DashboardDates.show(asOf);
+    document.getElementById('subtitle').textContent=fundCodes.length+' 只纳指 ETF · 份额、净申购与溢价率';
     document.getElementById('nasShare').textContent=today.share==null?'—':today.share.toFixed(2);
     document.getElementById('nasScale').textContent=scale==null?'—':scale.toFixed(2);
     document.getElementById('nasTop').textContent=top==null?'—':(top*100).toFixed(1)+'%';
