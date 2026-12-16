@@ -16,13 +16,50 @@ FILES = {
     "data_fear_greed": "CNN_FNG_DATA",
 }
 CNN = "data_fear_greed"
+SCHEDULE = Path(__file__).with_name("workflows") / "schedule.yml"
 
 
-def due(now, source):
+def plan(path=SCHEDULE):
+    """Read the tagged cron entries GitHub itself uses, without installing YAML packages."""
+    text = path.read_text(encoding="utf-8")
+    entries = {}
+    primary = {}
+    pattern = (r'^\s*-\s+cron:\s*["\x27](\d+ \d+ \* \* ([1-7]-[1-7]))["\x27]'
+               r'[ \t]*#\s*(etf|cnn)-(main|retry)\s*\n\s*timezone:\s*Asia/Shanghai\s*$')
+    rows = re.findall(pattern, text, re.M)
+    if len(rows) != len(re.findall(r"^\s*-\s+cron:", text, re.M)):
+        raise ValueError("Check cron syntax, task labels and Asia/Shanghai timezone")
+    for cron, days, source, kind in rows:
+        minute, hour = map(int, cron.split()[:2])
+        first, last = map(int, days.split("-"))
+        if minute > 59 or hour > 23 or first > last:
+            raise ValueError(cron)
+        entries.setdefault(cron, set()).add(source)
+        if kind == "main":
+            if source in primary:
+                raise ValueError(f"Duplicate {source}-main")
+            primary[source] = (hour, minute, range(first, last+1))
+    if set(primary) != {"etf", "cnn"}:
+        raise ValueError("Both primary schedules are required")
+    return primary, entries
+
+
+def route():
+    sources = plan()[1][os.environ["TRIGGER"]]
+    window = int(os.environ["CNN_WINDOW_MINUTES"])
+    if not 0 <= window <= 15:
+        raise ValueError("CNN window must fit the collection timeout (0-15 minutes)")
+    with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+        for source in ("cnn", "etf"):
+            print(f"{source}={str(source in sources).lower()}", file=out)
+        print(f"window={window}", file=out)
+
+
+def due(now, source, path=SCHEDULE):
     # GitHub 可能延迟到次日。按北京时间寻找已到期的最近一次工作日任务。
-    hour, minute = (19, 55) if source == "cnn" else (20, 0)
+    hour, minute, weekdays = plan(path)[0][source]
     target = now.astimezone(BJT).replace(hour=hour, minute=minute, second=0, microsecond=0)
-    while target > now or target.weekday() >= 5:
+    while target > now or target.isoweekday() not in weekdays:
         target -= timedelta(days=1)
     return target
 
@@ -72,26 +109,60 @@ def save(name, data):
     Path(f"web/{name}.js").write_text(f"window.{FILES[name]} = {payload};", encoding="utf-8")
 
 
-def prepare(source):
+def belongs(name, source):
+    return source == ("cnn" if name == CNN else "etf")
+
+
+def published(name):
+    raw = subprocess.check_output([
+        "curl", "-fsSL", "--retry", "1", "--max-time", "25",
+        f"https://bullrun-c80.pages.dev/{name}.js?run={os.environ['GITHUB_RUN_ID']}-{time.time_ns()}",
+    ])
+    return parse(name, raw.decode("utf-8"))
+
+
+def restore(source, publishing=False):
     archives = {}
     for name in FILES:
-        # 站点为全目录发布。同步失败时终止，禁止用仓库旧文件覆盖线上。
-        raw = subprocess.check_output([
-            "curl", "-fsSL", "--retry", "1", "--max-time", "25",
-            f"https://bullrun-c80.pages.dev/{name}.js?run={os.environ['GITHUB_RUN_ID']}",
-        ])
-        live = parse(name, raw.decode("utf-8"))
+        if not publishing and not belongs(name, source):
+            continue
+        live = published(name)
         local = parse(name, Path(f"web/{name}.js").read_text(encoding="utf-8"))
         data = max([live, local], key=lambda item: stamp(name, item))
+        if publishing and belongs(name, source):
+            incoming = parse(name, Path(f"incoming/{name}.js").read_text(encoding="utf-8"))
+            if stamp(name, incoming) < stamp(name, data):
+                raise ValueError(f"Outdated collection: {name}")
+            data = incoming
         print(name, stamp(name, data))
         save(name, data)
         archives[name] = data
+    return archives
+
+
+def verify():
+    for attempt in range(4):
+        pending = []
+        for name in FILES:
+            expected = parse(name, Path(f"web/{name}.js").read_text(encoding="utf-8"))
+            if published(name) != expected:
+                pending.append(name)
+        if not pending:
+            print("Published archives verified")
+            return
+        if attempt < 3:
+            time.sleep(5)
+    raise RuntimeError(f"Publication not confirmed: {pending}")
+
+
+def prepare(source):
+    archives = restore(source)
 
     now = datetime.now(BJT)
     target = due(now, source)
     event = os.environ["GITHUB_EVENT_NAME"]
     needed = event == "workflow_dispatch" or not fresh(source, archives, target)
-    run = event == "push" or needed
+    run = needed
     print(f"{source} Beijing={now} due={target} event={event} run={run}")
     with open(os.environ["GITHUB_OUTPUT"], "a") as out:
         print(f"run={str(run).lower()}", file=out)
@@ -99,11 +170,9 @@ def prepare(source):
         print("DAILY_TARGET=" + target.date().isoformat(), file=env)
         for name, data in archives.items():
             print(f"BASE_{name}={stamp(name, data)[0]}", file=env)
-    if source == "cnn" and event == "schedule" and needed:
-        # 只有当天正常窗口才随机等待，迟到的补采立即执行。
-        wait = (target - now).total_seconds() + random.randint(0, 600)
-        if 0 < wait <= 600:
-            time.sleep(wait)
+        if source == "cnn" and event == "schedule" and needed:
+            seconds = int(os.environ["CNN_WINDOW_MINUTES"]) * 60
+            print(f"CNN_AT={int(target.timestamp()) + random.randint(0, seconds)}", file=env)
 
 
 def validate(source):
@@ -124,4 +193,13 @@ def validate(source):
 
 
 if __name__ == "__main__":
-    {"prepare": prepare, "validate": validate}[sys.argv[1]](sys.argv[2])
+    action = sys.argv[1]
+    if action == "route":
+        route()
+    elif action == "verify":
+        verify()
+    elif action == "publish":
+        plan()
+        restore(sys.argv[2], publishing=True)
+    else:
+        {"prepare": prepare, "validate": validate}[action](sys.argv[2])

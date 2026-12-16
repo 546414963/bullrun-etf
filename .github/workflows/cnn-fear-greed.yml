@@ -1,21 +1,21 @@
 name: CNN Fear & Greed Daily Update
 
 on:
-  schedule:
-    # UTC 11:55 = 北京时间 19:55；仅 CNN 任务随机落在 19:55–20:05
-    - cron: "55 11 * * 1-5"
-    - cron: "47 14 * * 1-5"
-    - cron: "53 22 * * 1-5"
-    - cron: "43 3 * * 2-6"
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      window:
+        type: number
+        default: 0
 
-# 与 ETF 工作流共用同一部署锁，避免 Cloudflare Pages 全目录部署互相覆盖。
 concurrency:
-  group: bullrun-pages-main
-  cancel-in-progress: false
+  group: bullrun-cnn-${{ github.event_name == 'push' && 'site' || 'collect' }}
+  queue: max
 
 jobs:
-  update-cnn-data:
+  collect:
+    outputs:
+      run: ${{ steps.daily.outputs.run }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -24,6 +24,8 @@ jobs:
 
       - name: Restore published archives and check due date
         id: daily
+        env:
+          CNN_WINDOW_MINUTES: ${{ inputs.window || 0 }}
         run: python3 .github/daily.py prepare cnn
 
       - name: Setup Python
@@ -36,25 +38,30 @@ jobs:
         if: steps.daily.outputs.run == 'true'
         run: python -m pip install requests
 
-      - name: Setup Wrangler
-        if: steps.daily.outputs.run == 'true'
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - name: Install Wrangler
-        if: steps.daily.outputs.run == 'true'
-        run: npm install -g wrangler
-
       - name: Collect and merge CNN Fear & Greed history
         if: steps.daily.outputs.run == 'true'
-        run: python collect_fear_greed.py
+        run: |
+          wait_seconds=$(( ${CNN_AT:-0} - $(date +%s) ))
+          if [ "$wait_seconds" -gt 0 ]; then sleep "$wait_seconds"; fi
+          python collect_fear_greed.py
 
       - name: Reject stale or incomplete collections
-        if: steps.daily.outputs.run == 'true' && github.event_name != 'push'
+        if: steps.daily.outputs.run == 'true'
         run: python .github/daily.py validate cnn
 
-      - name: Deploy combined static site
+      - uses: actions/upload-artifact@v4
         if: steps.daily.outputs.run == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.BULL }}
-        run: wrangler pages deploy --directory web --project-name=bullrun --branch main
+        with:
+          name: snapshot-cnn
+          path: web/data_fear_greed.js
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  publish:
+    needs: collect
+    if: needs.collect.outputs.run == 'true'
+    uses: ./.github/workflows/publish.yml
+    with:
+      source: cnn
+    secrets: inherit

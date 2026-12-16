@@ -1,0 +1,68 @@
+name: 北京时间 · 采集与漏跑检查
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/*.yml'
+      - '.github/daily.py'
+      - '.github/test_daily.py'
+  # 唯一时间表。前两列是「分钟 小时」，不用换算 UTC。
+  # 只改数字，保留行尾任务标识。1-5 周一至周五，2-6 周二至周六。
+  # CNN 主任务填随机窗口起点，窗口长度由下方 CNN_WINDOW_MINUTES 控制。
+  schedule:
+    - cron: "0 20 * * 1-5"   # etf-main
+      timezone: Asia/Shanghai
+    - cron: "17 22 * * 1-5"  # etf-retry
+      timezone: Asia/Shanghai
+    - cron: "23 6 * * 2-6"   # etf-retry
+      timezone: Asia/Shanghai
+    - cron: "13 11 * * 2-6"  # etf-retry
+      timezone: Asia/Shanghai
+    - cron: "55 19 * * 1-5"  # cnn-main
+      timezone: Asia/Shanghai
+    - cron: "47 22 * * 1-5"  # cnn-retry
+      timezone: Asia/Shanghai
+    - cron: "53 6 * * 2-6"   # cnn-retry
+      timezone: Asia/Shanghai
+    - cron: "43 11 * * 2-6"  # cnn-retry
+      timezone: Asia/Shanghai
+
+env:
+  CNN_WINDOW_MINUTES: 10
+
+jobs:
+  check:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/test_daily.py
+
+  route:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    outputs:
+      etf: ${{ steps.plan.outputs.etf }}
+      cnn: ${{ steps.plan.outputs.cnn }}
+      window: ${{ steps.plan.outputs.window }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          TRIGGER: ${{ github.event.schedule }}
+        run: python3 .github/daily.py route
+
+  etf:
+    needs: route
+    if: needs.route.outputs.etf == 'true'
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit
+
+  cnn:
+    needs: route
+    if: needs.route.outputs.cnn == 'true'
+    uses: ./.github/workflows/cnn-fear-greed.yml
+    with:
+      window: ${{ fromJSON(needs.route.outputs.window) }}
+    secrets: inherit

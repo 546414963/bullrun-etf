@@ -1,0 +1,36 @@
+name: 发布静态站点
+on:
+  workflow_call:
+    inputs:
+      source:
+        type: string
+        required: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: bullrun-pages-main
+      queue: max
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm install -g wrangler
+      - uses: actions/download-artifact@v4
+        if: inputs.source != 'site'
+        with:
+          name: snapshot-${{ inputs.source }}
+          path: incoming
+      - name: Merge latest published data under the deployment lock
+        run: python3 .github/daily.py publish "${{ inputs.source }}"
+      - name: Deploy to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.BULL }}
+        run: wrangler pages deploy --directory web --project-name=bullrun --branch main
+      - name: Verify published archives before releasing the lock
+        run: python3 .github/daily.py verify site

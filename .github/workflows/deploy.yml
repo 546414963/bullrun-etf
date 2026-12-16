@@ -3,20 +3,18 @@ name: BullRun ETF Daily Update
 on:
   push:
     branches: [main]
-  schedule:
-    # UTC 12:00 = 北京时间 20:00，周一~周五；只负责 ETF 数据
-    - cron: "0 12 * * 1-5"
-    - cron: "17 14 * * 1-5"
-    - cron: "23 22 * * 1-5"
-    - cron: "13 3 * * 2-6"
-  workflow_dispatch:  # 允许手动触发
+  workflow_dispatch:
+  workflow_call:
 
 concurrency:
-  group: bullrun-pages-main
-  cancel-in-progress: false
+  group: bullrun-etf-${{ github.event_name == 'push' && 'site' || 'collect' }}
+  queue: max
 
 jobs:
-  update-pages:
+  collect:
+    outputs:
+      run: ${{ steps.daily.outputs.run }}
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
@@ -29,30 +27,19 @@ jobs:
         run: python3 .github/daily.py prepare etf
 
       - name: Setup Python 3.12
-        if: steps.daily.outputs.run == 'true' && github.event_name != 'push'
+        if: steps.daily.outputs.run == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Install akshare + deps
-        if: steps.daily.outputs.run == 'true' && github.event_name != 'push'
+        if: steps.daily.outputs.run == 'true'
         run: |
           python -m pip install --upgrade pip -q
           pip install akshare pandas numpy requests beautifulsoup4 lxml html5lib tqdm xlrd openpyxl -q
 
-      - name: Setup wrangler
-        if: steps.daily.outputs.run == 'true'
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - name: Install Wrangler
-        if: steps.daily.outputs.run == 'true'
-        run: npm install -g wrangler
-
-      # ============ 采集阶段 ============
-      # 定时/手动运行负责刷新数据，代码 push 只部署静态文件。
       - name: Run collector (official + nasdaq)
-        if: steps.daily.outputs.run == 'true' && github.event_name != 'push'
+        if: steps.daily.outputs.run == 'true'
         run: |
           set -o pipefail   # 采集失败必须让本步骤失败，否则会拿旧数据继续部署
           echo "========================================"
@@ -68,7 +55,7 @@ jobs:
 
       # ============ 端到端验证 ============
       - name: Verify output (data freshness)
-        if: steps.daily.outputs.run == 'true' && github.event_name != 'push'
+        if: steps.daily.outputs.run == 'true'
         run: |
           echo "=== 文件大小 ==="
           ls -lh web/data_etf_official.js web/data_etf_nasdaq.js
@@ -154,19 +141,29 @@ jobs:
 
       # ============ 部署阶段 ============
       - name: Reject stale or incomplete collections
-        if: steps.daily.outputs.run == 'true' && github.event_name != 'push'
+        if: steps.daily.outputs.run == 'true'
         run: python .github/daily.py validate etf
 
-      - name: Deploy to Cloudflare Pages
+      - uses: actions/upload-artifact@v4
         if: steps.daily.outputs.run == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.BULL }}
-        run: |
-          echo "========================================"
-          echo "  DEPLOY START: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          echo "========================================"
-          echo "Token present: $([ -n "$CLOUDFLARE_API_TOKEN" ] && echo yes || echo no)"
-          wrangler pages deploy --directory web --project-name=bullrun --branch main
-          echo "========================================"
-          echo "  DEPLOY DONE: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
-          echo "========================================"
+        with:
+          name: snapshot-etf
+          path: web/data_etf_*.js
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  publish:
+    needs: collect
+    if: needs.collect.outputs.run == 'true'
+    uses: ./.github/workflows/publish.yml
+    with:
+      source: etf
+    secrets: inherit
+
+  site:
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/publish.yml
+    with:
+      source: site
+    secrets: inherit
