@@ -3,7 +3,7 @@
 前提：SZSE CSV 已存在（_probe_szse2.py 已跑过）
       SSE 份额从原站 .js 里恢复（已经验证和自采集一致）
 """
-import json, re, sys
+import json, os, re, sys
 from pathlib import Path
 from datetime import date
 import pandas as pd
@@ -125,7 +125,7 @@ def main():
     color_map = {c[0]: c[2] for c in CODES_CFG}
     exch_map  = {c[0]: c[3] for c in CODES_CFG}
 
-    end = date.today().isoformat()
+    end = os.environ.get("DAILY_TARGET") or date.today().isoformat()
     dates = trade_dates(START, end)
     print(f"=== {target} 组装 === 交易日 {len(dates)}: {dates[0]} ~ {dates[-1]}")
 
@@ -243,7 +243,9 @@ def main():
     print("[价格] 新浪源 ...")
     closes = {}
     for code in codes:
-        closes[code] = fetch_close_sina(code, START, end)
+        old_rows = (old_cfg or {}).get("series", {}).get(code, [])
+        closes[code] = {r["date"]: r["close"] for r in old_rows if r.get("close") is not None}
+        closes[code].update(fetch_close_sina(code, START, end))
         print(f"  {code}: {len(closes[code])} 行")
 
     # 使用有日期的单位净值，摘要与历史溢价率取同一天。
@@ -254,8 +256,9 @@ def main():
         for code in codes:
             nav_hist = fetch_nav_history_em(code, START)
             cl_map = closes[code]
-            prem = {}
+            prem = dict((old_cfg or {}).get("premMap", {}).get(code, {}))
             for d in nav_hist:
+                if d > end: continue
                 cl = cl_map.get(d); nav = nav_hist[d]
                 if cl and nav and nav > 0:
                     prem[d] = round((cl / nav - 1) * 100, 2)

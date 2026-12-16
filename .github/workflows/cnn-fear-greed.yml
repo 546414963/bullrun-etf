@@ -4,6 +4,9 @@ on:
   schedule:
     # UTC 11:55 = 北京时间 19:55；仅 CNN 任务随机落在 19:55–20:05
     - cron: "55 11 * * 1-5"
+    - cron: "47 14 * * 1-5"
+    - cron: "53 22 * * 1-5"
+    - cron: "43 3 * * 2-6"
   workflow_dispatch:
 
 # 与 ETF 工作流共用同一部署锁，避免 Cloudflare Pages 全目录部署互相覆盖。
@@ -14,61 +17,44 @@ concurrency:
 jobs:
   update-cnn-data:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Restore published archives and check due date
+        id: daily
+        run: python3 .github/daily.py prepare cnn
+
       - name: Setup Python
+        if: steps.daily.outputs.run == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Install collector dependency
+        if: steps.daily.outputs.run == 'true'
         run: python -m pip install requests
 
       - name: Setup Wrangler
+        if: steps.daily.outputs.run == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - run: npm install -g wrangler
-
-      - name: Jitter scheduled CNN collection within 10-minute window
-        if: github.event_name == 'schedule'
-        run: |
-          target_seconds=$(shuf -i 0-600 -n 1)
-          scheduled_epoch=$(date -u -d "$(date -u +%F) 11:55:00" +%s)
-          wait_seconds=$((scheduled_epoch + target_seconds - $(date +%s)))
-          echo "Selected Beijing-time offset: ${target_seconds}s"
-          if [ "$wait_seconds" -gt 0 ]; then
-            echo "Waiting ${wait_seconds}s until the selected CNN collection time"
-            sleep "$wait_seconds"
-          else
-            echo "Target time has passed; collecting immediately"
-          fi
-
-      # 工作流只采集 CNN；从线上恢复各数据归档，避免每次运行回退或覆盖。
-      - name: Sync latest site data from current deployment
-        run: |
-          sync_js() {
-            url="$1"; path="$2"; variable="$3"; tmp=$(mktemp)
-            if curl --fail --silent --show-error --location --retry 1 --max-time 30 "$url" --output "$tmp" \
-              && grep -Eq "^[[:space:]]*window\\.${variable}[[:space:]]*=" "$tmp"; then
-              cp "$tmp" "$path"
-              echo "Synced valid $variable from current deployment"
-            else
-              echo "No valid deployed $variable; keeping checked-in archive"
-            fi
-            rm -f "$tmp"
-          }
-          sync_js https://bullrun-c80.pages.dev/data_fear_greed.js web/data_fear_greed.js CNN_FNG_DATA
-          sync_js https://bullrun-c80.pages.dev/data_etf_official.js web/data_etf_official.js ETF_OFFICIAL_CONFIG
-          sync_js https://bullrun-c80.pages.dev/data_etf_nasdaq.js web/data_etf_nasdaq.js ETF_NASDAQ_CONFIG
+      - name: Install Wrangler
+        if: steps.daily.outputs.run == 'true'
+        run: npm install -g wrangler
 
       - name: Collect and merge CNN Fear & Greed history
+        if: steps.daily.outputs.run == 'true'
         run: python collect_fear_greed.py
 
+      - name: Reject stale or incomplete collections
+        if: steps.daily.outputs.run == 'true' && github.event_name != 'push'
+        run: python .github/daily.py validate cnn
+
       - name: Deploy combined static site
+        if: steps.daily.outputs.run == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.BULL }}
         run: wrangler pages deploy --directory web --project-name=bullrun --branch main

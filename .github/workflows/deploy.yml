@@ -6,6 +6,9 @@ on:
   schedule:
     # UTC 12:00 = 北京时间 20:00，周一~周五；只负责 ETF 数据
     - cron: "0 12 * * 1-5"
+    - cron: "17 14 * * 1-5"
+    - cron: "23 22 * * 1-5"
+    - cron: "13 3 * * 2-6"
   workflow_dispatch:  # 允许手动触发
 
 concurrency:
@@ -21,28 +24,35 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Restore published archives and check due date
+        id: daily
+        run: python3 .github/daily.py prepare etf
+
       - name: Setup Python 3.12
-        if: github.event_name != 'push'
+        if: steps.daily.outputs.run == 'true' && github.event_name != 'push'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Install akshare + deps
-        if: github.event_name != 'push'
+        if: steps.daily.outputs.run == 'true' && github.event_name != 'push'
         run: |
           python -m pip install --upgrade pip -q
           pip install akshare pandas numpy requests beautifulsoup4 lxml html5lib tqdm xlrd openpyxl -q
 
       - name: Setup wrangler
+        if: steps.daily.outputs.run == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - run: npm install -g wrangler
+      - name: Install Wrangler
+        if: steps.daily.outputs.run == 'true'
+        run: npm install -g wrangler
 
       # ============ 采集阶段 ============
       # 定时/手动运行负责刷新数据，代码 push 只部署静态文件。
       - name: Run collector (official + nasdaq)
-        if: github.event_name != 'push'
+        if: steps.daily.outputs.run == 'true' && github.event_name != 'push'
         run: |
           set -o pipefail   # 采集失败必须让本步骤失败，否则会拿旧数据继续部署
           echo "========================================"
@@ -58,7 +68,7 @@ jobs:
 
       # ============ 端到端验证 ============
       - name: Verify output (data freshness)
-        if: github.event_name != 'push'
+        if: steps.daily.outputs.run == 'true' && github.event_name != 'push'
         run: |
           echo "=== 文件大小 ==="
           ls -lh web/data_etf_official.js web/data_etf_nasdaq.js
@@ -143,56 +153,12 @@ jobs:
           PYEOF
 
       # ============ 部署阶段 ============
-      - name: Keep newer published ETF snapshots on push
-        if: github.event_name == 'push'
-        run: |
-          python3 << 'PYEOF'
-          import json, re, subprocess
-          from datetime import date
-          from pathlib import Path
-
-          def snapshot(raw, variable):
-              match = re.fullmatch(rf"\s*window\.{variable}\s*=\s*(\{{.*\}})\s*;\s*", raw, re.S)
-              if not match:
-                  raise ValueError(f"Invalid static archive: {variable}")
-              data = json.loads(match[1])
-              latest = date.fromisoformat(data["config"]["latest"])
-              if latest > date.today() or not data["series"]["TOTAL"]:
-                  raise ValueError(f"Invalid date or missing totals: {variable}")
-              return latest, data
-
-          for name in ("official", "nasdaq"):
-              path = Path(f"web/data_etf_{name}.js")
-              variable = f"ETF_{name.upper()}_CONFIG"
-              local_date, local = snapshot(path.read_text(encoding="utf-8"), variable)
-              raw = subprocess.check_output([
-                  "curl", "--fail", "--silent", "--show-error", "--location", "--max-time", "20",
-                  f"https://bullrun-c80.pages.dev/{path.name}",
-              ])
-              live_date, live = snapshot(raw.decode("utf-8"), variable)
-              print(f"{name}: repository={local_date}, published={live_date}")
-              if live_date >= local_date:
-                  for code in local["config"]["codes"]:
-                      if not live["series"].get(code) or not live["funds"].get(code):
-                          raise ValueError(f"Incomplete published snapshot: {code}")
-                  payload = json.dumps(live, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
-                  path.write_text(f"window.{variable} = {payload};", encoding="utf-8")
-          PYEOF
-
-      - name: Preserve latest CNN data
-        run: |
-          tmp=$(mktemp)
-          if curl --fail --silent --show-error --location --max-time 20 \
-            https://bullrun-c80.pages.dev/data_fear_greed.js --output "$tmp" \
-            && grep -Eq '^[[:space:]]*window\.CNN_FNG_DATA[[:space:]]*=' "$tmp"; then
-            cp "$tmp" web/data_fear_greed.js
-            echo "Synced latest CNN data from the current deployment"
-          else
-            echo "No valid deployed CNN data found; keeping the checked-in archive"
-          fi
-          rm -f "$tmp"
+      - name: Reject stale or incomplete collections
+        if: steps.daily.outputs.run == 'true' && github.event_name != 'push'
+        run: python .github/daily.py validate etf
 
       - name: Deploy to Cloudflare Pages
+        if: steps.daily.outputs.run == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.BULL }}
         run: |
