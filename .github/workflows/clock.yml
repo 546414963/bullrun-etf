@@ -38,12 +38,19 @@ jobs:
         id: access
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOCK_CF_TOKEN || secrets.BULL }}
-          TOKEN_PRESENT: ${{ secrets.WORKER_DISPATCH_TOKEN != '' }}
+          DISPATCH_TOKEN: ${{ secrets.WORKER_DISPATCH_TOKEN || secrets.CLOUDFLARE_ETF_TOKEN }}
         run: |
           set -eu
-          if [ "$TOKEN_PRESENT" != true ]; then
-            echo "::warning::Missing WORKER_DISPATCH_TOKEN. GitHub schedules remain active."
+          if [[ "$DISPATCH_TOKEN" != github_pat_* ]]; then
+            echo "::error::Expected a fine-grained GitHub token in CLOUDFLARE_ETF_TOKEN or WORKER_DISPATCH_TOKEN."
+            exit 1
           fi
+          # 只运行配置自检，验证令牌有调度权限，不触发任何数据采集。
+          curl -fsS -o /dev/null -H "Authorization: Bearer $DISPATCH_TOKEN" \
+            -H 'Content-Type: application/json' \
+            -d '{"ref":"main","inputs":{"trigger":"check"}}' \
+            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/schedule.yml/dispatches"
+          unset DISPATCH_TOKEN
           api=https://api.cloudflare.com/client/v4/accounts
           account=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api" | jq -er '.result | select(length == 1) | .[0].id')
           if ! curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/$account/workers/scripts" -o /dev/null; then
@@ -51,13 +58,12 @@ jobs:
             exit 1
           fi
           echo "CLOUDFLARE_ACCOUNT_ID=$account" >> "$GITHUB_ENV"
-          echo "ready=$TOKEN_PRESENT" >> "$GITHUB_OUTPUT"
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$TOKEN_PRESENT" != true ]; then exit 1; fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
       - name: Publish and verify one Cron Trigger
         if: steps.access.outputs.ready == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOCK_CF_TOKEN || secrets.BULL }}
-          DISPATCH_TOKEN: ${{ secrets.WORKER_DISPATCH_TOKEN }}
+          DISPATCH_TOKEN: ${{ secrets.WORKER_DISPATCH_TOKEN || secrets.CLOUDFLARE_ETF_TOKEN }}
         run: |
           set -eu
           file=$(mktemp --suffix=.json)

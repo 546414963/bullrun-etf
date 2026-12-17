@@ -39,14 +39,14 @@ env:
 
 jobs:
   check:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || inputs.trigger == 'check'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: python3 .github/test_daily.py
 
   route:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.trigger != 'check')
     runs-on: ubuntu-latest
     outputs:
       etf: ${{ steps.plan.outputs.etf }}
