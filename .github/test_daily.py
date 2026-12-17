@@ -10,6 +10,20 @@ import daily
 
 
 class DailyTest(unittest.TestCase):
+    def test_cnn_each_window_has_its_own_freshness_cutoff(self):
+        slots = daily.plan()[0]["cnn"]
+        self.assertEqual(len(slots), 3)
+        for hour, minute, days in slots:
+            for day in days:
+                start = datetime(2026, 12, 14 + day - 1, hour, minute, tzinfo=daily.BJT)
+                self.assertEqual(daily.due(start, "cnn"), start)
+                before = start - daily.timedelta(seconds=1)
+                self.assertLess(daily.due(before, "cnn"), start)
+                archive = {daily.CNN: {"updated": before.isoformat()}}
+                self.assertFalse(daily.fresh("cnn", archive, start))
+                archive[daily.CNN]["updated"] = (start + daily.timedelta(minutes=10)).isoformat()
+                self.assertTrue(daily.fresh("cnn", archive, start))
+
     def test_new_gap_blocks_publish(self):
         name = "data_etf_official"
         rows = [{"date": day, "share": 1, "close": 2} for day in
@@ -72,7 +86,7 @@ class DailyTest(unittest.TestCase):
     def test_semis_due_and_retry(self):
         now = datetime.fromisoformat("2026-12-21T09:15+08:00")
         target = daily.due(now, "semis")
-        hour, minute, days = daily.plan()[0]["semis"]
+        hour, minute, days = daily.plan()[0]["semis"][0]
         self.assertEqual((target.hour, target.minute), (hour, minute))
         self.assertIn(target.isoweekday(), days)
         self.assertLessEqual(target, now)

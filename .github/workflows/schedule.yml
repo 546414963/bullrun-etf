@@ -25,9 +25,16 @@ on:
       timezone: Asia/Shanghai
     - cron: "13 11 * * 2-6"  # etf-retry
       timezone: Asia/Shanghai
-    - cron: "55 19 * * 1-5"  # cnn-main
+    # 北京时间 22:45、次日 01:00 和 05:30，各自前后 5 分钟。
+    - cron: "40 22 * * 1-5"  # cnn-main
       timezone: Asia/Shanghai
-    - cron: "47 22 * * 1-5"  # cnn-retry
+    - cron: "55 0 * * 2-6"   # cnn-main
+      timezone: Asia/Shanghai
+    - cron: "25 5 * * 2-6"   # cnn-main
+      timezone: Asia/Shanghai
+    - cron: "17 23 * * 1-5"  # cnn-retry
+      timezone: Asia/Shanghai
+    - cron: "47 1 * * 2-6"   # cnn-retry
       timezone: Asia/Shanghai
     - cron: "53 6 * * 2-6"   # cnn-retry
       timezone: Asia/Shanghai

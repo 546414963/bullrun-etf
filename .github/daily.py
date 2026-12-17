@@ -38,11 +38,13 @@ def plan(path=SCHEDULE):
             raise ValueError(cron)
         entries.setdefault(cron, set()).add(source)
         if kind == "main":
-            if source in primary:
+            slots = primary.setdefault(source, [])
+            slot = (hour, minute, range(first, last+1))
+            if slot in slots or (slots and source != "cnn"):
                 raise ValueError(f"Duplicate {source}-main")
-            primary[source] = (hour, minute, range(first, last+1))
+            slots.append(slot)
     if set(primary) != {"etf", "cnn", "semis"}:
-        raise ValueError("Each collector needs one primary schedule")
+        raise ValueError("Each collector needs a primary schedule")
     return primary, entries
 
 
@@ -59,11 +61,14 @@ def route():
 
 def due(now, source, path=SCHEDULE):
     # GitHub 可能延迟到次日。按北京时间寻找已到期的最近一次工作日任务。
-    hour, minute, weekdays = plan(path)[0][source]
-    target = now.astimezone(BJT).replace(hour=hour, minute=minute, second=0, microsecond=0)
-    while target > now or target.isoweekday() not in weekdays:
-        target -= timedelta(days=1)
-    return target
+    targets = []
+    for hour, minute, weekdays in plan(path)[0][source]:
+        target = now.astimezone(BJT).replace(hour=hour, minute=minute, second=0, microsecond=0)
+        while target > now or target.isoweekday() not in weekdays:
+            target -= timedelta(days=1)
+        targets.append(target)
+    # 延迟触发时只补最近一档，当前快照不能充当已经错过的盘中数据。
+    return max(targets)
 
 
 def parse(name, text):
