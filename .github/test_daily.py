@@ -11,11 +11,11 @@ import daily
 
 class DailyTest(unittest.TestCase):
     def test_before_open_across_dst(self):
-        for day, hour in [("03-06",21), ("03-09",20), ("10-30",20), ("11-02",21)]:
+        for day, hour in [("03-06",19), ("03-09",18), ("10-30",18), ("11-02",19)]:
             now = datetime.fromisoformat(f"2026-{day}T22:10:00+08:00")
             target = daily.due(now, "cnn")
             self.assertEqual(target, now.replace(hour=hour, minute=55))
-            self.assertEqual(target.astimezone(daily.ZoneInfo("America/New_York")).strftime("%H:%M"), "08:55")
+            self.assertEqual(target.astimezone(daily.ZoneInfo("America/New_York")).strftime("%H:%M"), "06:55")
 
     def test_cnn_each_window_has_its_own_freshness_cutoff(self):
         slots = daily.plan(active="winter")[0]["cnn"]
