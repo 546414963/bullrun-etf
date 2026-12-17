@@ -1,0 +1,71 @@
+name: Cloudflare 独立时钟
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/schedule.yml
+      - .github/workflows/clock.yml
+      - .github/clock.py
+      - workers/clock.mjs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bullrun-clock
+  cancel-in-progress: false
+
+jobs:
+  configure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    if: github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build schedule and test offline
+        run: |
+          python3 .github/clock.py
+          node --test workers/clock.test.mjs
+          npm install -g wrangler@4
+          wrangler deploy --config workers/clock.json --dry-run
+      - name: Check Workers access and dispatch credential
+        id: access
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOCK_CF_TOKEN || secrets.BULL }}
+          TOKEN_PRESENT: ${{ secrets.WORKER_DISPATCH_TOKEN != '' }}
+        run: |
+          set -eu
+          if [ "$TOKEN_PRESENT" != true ]; then
+            echo "::warning::Missing WORKER_DISPATCH_TOKEN. GitHub schedules remain active."
+          fi
+          api=https://api.cloudflare.com/client/v4/accounts
+          account=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api" | jq -er '.result | select(length == 1) | .[0].id')
+          if ! curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/$account/workers/scripts" -o /dev/null; then
+            echo "::error::Configure CLOCK_CF_TOKEN with Workers Scripts Edit for the Pages account."
+            exit 1
+          fi
+          echo "CLOUDFLARE_ACCOUNT_ID=$account" >> "$GITHUB_ENV"
+          echo "ready=$TOKEN_PRESENT" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] && [ "$TOKEN_PRESENT" != true ]; then exit 1; fi
+      - name: Publish and verify one Cron Trigger
+        if: steps.access.outputs.ready == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOCK_CF_TOKEN || secrets.BULL }}
+          DISPATCH_TOKEN: ${{ secrets.WORKER_DISPATCH_TOKEN }}
+        run: |
+          set -eu
+          file=$(mktemp --suffix=.json)
+          trap 'rm -f "$file"' EXIT
+          jq -n '{DISPATCH_TOKEN: env.DISPATCH_TOKEN}' > "$file"
+          unset DISPATCH_TOKEN
+          wrangler deploy --config workers/clock.json --secrets-file "$file"
+          cron=$(jq -r '.triggers.crons[0]' workers/clock.json)
+          curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+            "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/bullrun-daily-clock/schedules" |
+            jq -e --arg cron "$cron" '.success and ([.result.schedules[].cron] == [$cron])'

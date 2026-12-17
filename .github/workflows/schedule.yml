@@ -1,6 +1,12 @@
 name: 北京时间 · 采集与漏跑检查
 
 on:
+  workflow_dispatch:
+    inputs:
+      trigger:
+        description: 北京时间 cron（供独立时钟调用，仍检查是否已采集）
+        type: string
+        required: true
   push:
     branches: [main]
     paths:
@@ -40,7 +46,7 @@ jobs:
       - run: python3 .github/test_daily.py
 
   route:
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     outputs:
       etf: ${{ steps.plan.outputs.etf }}
@@ -50,7 +56,7 @@ jobs:
       - uses: actions/checkout@v4
       - id: plan
         env:
-          TRIGGER: ${{ github.event.schedule }}
+          TRIGGER: ${{ github.event.schedule || inputs.trigger }}
         run: python3 .github/daily.py route
 
   etf:

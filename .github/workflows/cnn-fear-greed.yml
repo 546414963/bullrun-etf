@@ -26,6 +26,7 @@ jobs:
         id: daily
         env:
           CNN_WINDOW_MINUTES: ${{ inputs.window || 0 }}
+          CLOCK_TRIGGER: ${{ github.event.inputs.trigger }}
         run: python3 .github/daily.py prepare cnn
 
       - name: Setup Python

@@ -24,6 +24,8 @@ jobs:
 
       - name: Restore published archives and check due date
         id: daily
+        env:
+          CLOCK_TRIGGER: ${{ github.event.inputs.trigger }}
         run: python3 .github/daily.py prepare etf
 
       - name: Setup Python 3.12

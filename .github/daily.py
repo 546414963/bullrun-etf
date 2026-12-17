@@ -161,8 +161,9 @@ def prepare(source):
     now = datetime.now(BJT)
     target = due(now, source)
     event = os.environ["GITHUB_EVENT_NAME"]
-    needed = event == "workflow_dispatch" or not fresh(source, archives, target)
-    run = needed
+    # 复用工作流继承调用者事件。独立时钟的 dispatch 也必须去重。
+    automatic = event == "schedule" or bool(os.getenv("CLOCK_TRIGGER"))
+    run = not automatic or not fresh(source, archives, target)
     print(f"{source} Beijing={now} due={target} event={event} run={run}")
     with open(os.environ["GITHUB_OUTPUT"], "a") as out:
         print(f"run={str(run).lower()}", file=out)
@@ -170,7 +171,7 @@ def prepare(source):
         print("DAILY_TARGET=" + target.date().isoformat(), file=env)
         for name, data in archives.items():
             print(f"BASE_{name}={stamp(name, data)[0]}", file=env)
-        if source == "cnn" and event == "schedule" and needed:
+        if source == "cnn" and automatic and run:
             seconds = int(os.environ["CNN_WINDOW_MINUTES"]) * 60
             print(f"CNN_AT={int(target.timestamp()) + random.randint(0, seconds)}", file=env)
 
