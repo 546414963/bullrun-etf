@@ -186,6 +186,13 @@ def validate(source):
         if latest < os.environ["BASE_" + name]:
             raise ValueError(f"{name} regressed to {latest}")
         if name != CNN:
+            base = os.environ["BASE_" + name]
+            for code in data["config"]["codes"]:
+                for row in data["series"][code]:
+                    if row["date"] > base or row["date"] == latest:
+                        for field in ("share", "close"):
+                            if row.get(field) is None:
+                                raise ValueError(f"{name}: {row['date']} {code} missing {field}")
             if not complete(data, day):
                 raise ValueError(f"{name}: incomplete trading day {data['series']['TOTAL'][-1]['date']}")
             data["config"]["checkedFor"] = day

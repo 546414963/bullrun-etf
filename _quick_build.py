@@ -4,6 +4,9 @@
       SSE 份额从原站 .js 里恢复（已经验证和自采集一致）
 """
 import json, os, re, sys
+import math
+import time
+from requests import exceptions as network
 from pathlib import Path
 from datetime import date
 import pandas as pd
@@ -82,6 +85,79 @@ def fetch_nav_history_em(code, start=START):
             except: continue
     return out
 
+def szse_batches(dates, codes, shares, series):
+    # 有历史的基金从首个份额或收盘价开始检查，避免反复回补上市前的日期。
+    first = {c: min((r["date"] for r in series.get(c, [])
+                     if r.get("share") is not None or r.get("close") is not None),
+                    default=dates[0]) for c in codes}
+    batch = {}
+    for day in reversed(dates):
+        missing = {c for c in codes if day >= first[c] and c not in shares.get(day, {})}
+        # 只合并相邻缺口，单批不超过 150 个自然日，低于接口六个月上限。
+        if batch and (not missing or (date.fromisoformat(max(batch)) - date.fromisoformat(day)).days >= 150):
+            yield batch
+            batch = {}
+        if missing:
+            batch[day] = missing
+    if batch:
+        yield batch
+
+
+def fill_szse(dates, codes, shares, series, base=""):
+    previous = ak.get_timeout()
+    try:
+        ak.set_timeout((10, 30))
+        for pending in szse_batches(dates, codes, shares, series):
+            for attempt, delay in enumerate((0, 30, 60), 1):
+                if delay:
+                    print(f"  SZSE 等待 {delay} 秒后重试", flush=True)
+                    time.sleep(delay)
+                start, end = min(pending), max(pending)
+                print(f"  SZSE {start} ~ {end} 第 {attempt} 次请求", flush=True)
+                received = False
+                try:
+                    df = ak.fund_scale_daily_szse(start_date=start.replace("-", ""),
+                                                 end_date=end.replace("-", ""), symbol="ETF")
+                except network.HTTPError as exc:
+                    if exc.response is None or exc.response.status_code not in (408, 429, 500, 502, 503, 504):
+                        raise
+                    print(f"  SZSE HTTP {exc.response.status_code}")
+                except (network.ConnectionError, network.Timeout, network.ChunkedEncodingError,
+                        ConnectionError, TimeoutError) as exc:
+                    print(f"  SZSE {type(exc).__name__}: {exc}")
+                else:
+                    received = True
+                    if df is None or df.empty:
+                        print("  SZSE 返回空表")
+                    else:
+                        for _, row in df.iterrows():
+                            day = str(row["日期"])[:10]
+                            code = str(row["基金代码"]).zfill(6)
+                            if day not in pending or code not in pending[day]:
+                                continue
+                            value = row["基金份额"]
+                            if pd.isna(value) or not math.isfinite(float(value)) or float(value) < 0:
+                                continue
+                            shares.setdefault(day, {})[code] = round(float(value) / 1e8, 4)
+                            pending[day].remove(code)
+                            if not pending[day]:
+                                del pending[day]
+                if not pending:
+                    break
+                for day, missing in pending.items():
+                    print(f"  SZSE {day} 缺少份额 {','.join(sorted(missing))}")
+                # 旧缺口收到正常响应仍无数据时，留到下一次定时回补。
+                required = max(pending) > base or dates[-1] in pending
+                if received and not required:
+                    break
+            if pending:
+                if required:
+                    raise RuntimeError(f"SZSE 回补失败 {min(pending)} ~ {max(pending)}，停止生成残缺数据")
+                print(f"  SZSE 旧归档仍有 {len(pending)} 天缺口，保留空值")
+    finally:
+        ak.set_timeout(previous)
+
+
 def main():
     target = sys.argv[1] if len(sys.argv) > 1 else "official"
 
@@ -138,7 +214,6 @@ def main():
     # ============================================================
     print("[份额] SSE 份额（akshare fund_etf_scale_sse）...")
     sse_shares = {}  # {date: {code: 亿份}}
-    import time as _t
 
     # 先从旧 JS 恢复历史份额（兜底用，避免全量重拉太慢）
     raw = OUT.read_text(encoding="utf-8")
@@ -152,10 +227,14 @@ def main():
                     sse_shares.setdefault(row["date"], {})[code] = row["share"]
         print(f"  从旧 JS 恢复 SSE {sum(len(v) for v in sse_shares.values())} 行")
 
-    # 从最近 7 个交易日开始，逐日用新接口更新（只补缺口，不覆盖已有）
+    # 覆盖全部新增日期，同时复查最近 14 个交易日，只请求有缺口的日期。
     sse_codes = [c for c in codes if exch_map[c] == "SSE"]
-    recent_dates = dates[-14:]  # 最近 14 个交易日
-    for d in recent_dates:
+    base = (old_cfg or {}).get("config", {}).get("latest", "")
+    for d in reversed(dates):
+        if d <= base and d < dates[max(0, len(dates) - 14)]:
+            break
+        if all(c in sse_shares.get(d, {}) for c in sse_codes):
+            continue
         d_str = d.replace("-", "")
         try:
             df_sse = ak.fund_etf_scale_sse(date=d_str)
@@ -169,7 +248,7 @@ def main():
             print(f"  {d}: SSE 拉取 {len(df_sse)} 只 ETF")
         except Exception as e:
             print(f"  {d}: SSE ERR {e}")
-        _t.sleep(0.5)
+        time.sleep(0.5)
 
     total_sse = sum(len(v) for v in sse_shares.values())
     print(f"  SSE 总计 {total_sse} 行（历史+新增）")
@@ -187,55 +266,7 @@ def main():
                     szse_shares.setdefault(row["date"], {})[code] = row["share"]
         print(f"  从旧 JS 恢复 SZSE {sum(len(v) for v in szse_shares.values())} 行")
 
-    def _szse_pull(start_d, end_d):
-        """拉取 [start_d, end_d] 区间的深市日频份额，返回更新行数。区间跨度需 ≤6 个月。"""
-        n = 0
-        try:
-            df = ak.fund_scale_daily_szse(start_date=start_d.replace("-", ""),
-                                          end_date=end_d.replace("-", ""), symbol="ETF")
-        except Exception as e:
-            print(f"  SZSE {start_d}~{end_d} ERR {e}")
-            return 0
-        if df is None or df.empty:
-            return 0
-        for _, r in df.iterrows():
-            code = str(r["基金代码"]).zfill(6)
-            if code not in szse_codes: continue
-            d = str(r["日期"])[:10]
-            if d < START: continue
-            # 日频接口是官方历史，直接覆盖（可修正早期快照写错日期造成的错位）
-            szse_shares.setdefault(d, {})[code] = round(float(r["基金份额"]) / 1e8, 4)
-            n += 1
-        return n
-
-    # ① 最近 45 个交易日：覆盖日常增量，并修正快照日期错位
-    pull_start = dates[-45] if len(dates) >= 45 else dates[0]
-    got = _szse_pull(pull_start, end)
-    print(f"  {pull_start} ~ {end}: 更新 {got} 条（最近 45 个交易日）")
-
-    # ② 补齐历史上仍缺失的日期（最早缺口至今，按 ≤6 个月分块）
-    missing = sorted({d for d in dates for c in szse_codes if c not in szse_shares.get(d, {})})
-    if missing:
-        need_from = missing[0]
-        print(f"  历史缺口 {len(missing)} 个交易日，从 {need_from} 开始回补")
-        cur = need_from
-        while cur <= end:
-            # 6 个月一块（按自然月近似，留 20 天余量）
-            y, m, d_ = (int(x) for x in cur.split("-"))
-            m6 = m + 5
-            y6 = y + (m6 - 1) // 12
-            m6 = (m6 - 1) % 12 + 1
-            chunk_end = f"{y6}-{m6:02d}-{min(d_, 28):02d}"
-            if chunk_end > end: chunk_end = end
-            got2 = _szse_pull(cur, chunk_end)
-            print(f"    {cur} ~ {chunk_end}: 更新 {got2} 条")
-            if chunk_end >= end: break
-            # 下一块从 chunk_end 之后开始
-            nxt = (pd.Timestamp(chunk_end) + pd.Timedelta(days=1)).strftime("%Y-%m-%d")
-            cur = nxt
-        missing2 = sorted({d for d in dates for c in szse_codes if c not in szse_shares.get(d, {})})
-        print(f"  回补后仍缺口 {len(missing2)} 个交易日")
-
+    fill_szse(dates, szse_codes, szse_shares, (old_cfg or {}).get("series", {}), base)
     total_szse = sum(len(v) for v in szse_shares.values())
     print(f"  SZSE 总计 {total_szse} 行（历史+新增）")
 

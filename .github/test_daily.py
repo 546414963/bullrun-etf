@@ -9,6 +9,24 @@ import daily
 
 
 class DailyTest(unittest.TestCase):
+    def test_new_gap_blocks_publish(self):
+        name = "data_etf_official"
+        rows = [{"date": day, "share": 1, "close": 2} for day in
+                ("2026-12-15", "2026-12-16", "2026-12-17")]
+        data = {"config": {"codes": ["159919"], "latest": rows[-1]["date"]},
+                "series": {"159919": rows, "TOTAL": [rows[-1]]},
+                "totalFund": {"latestDate": rows[-1]["date"]}}
+        with patch.dict(os.environ, DAILY_TARGET="2026-12-17", BASE_data_etf_official="2026-12-15"), \
+             patch.object(daily, "FILES", [name]), patch.object(Path, "read_text", return_value=""), \
+             patch.object(daily, "parse", return_value=data), patch.object(daily, "save") as save:
+            for field in ("share", "close"):
+                with patch.dict(rows[1], {field: None}), self.assertRaisesRegex(ValueError, "2026-12-16 159919"):
+                    daily.validate("etf")
+            save.assert_not_called()
+            rows[0]["share"] = None
+            daily.validate("etf")
+            save.assert_called_once()
+
     def test_schedule(self):
         primary, entries = daily.plan()
         for cron, sources in entries.items():
