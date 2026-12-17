@@ -1,6 +1,7 @@
 import os
 import tempfile
 import unittest
+from itertools import permutations
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
@@ -51,7 +52,7 @@ class DailyTest(unittest.TestCase):
                 self.assertEqual((target.day, target.hour, target.minute), (day, 21, 30))
 
     def test_parallel_results(self):
-        for order in [("etf", "cnn"), ("cnn", "etf")]:
+        for order in permutations(("etf", "cnn", "semis")):
             live = {name: 1 for name in daily.FILES}
             def read(path, **kwargs):
                 return 2 if path.parent.name == "incoming" else 0
@@ -67,6 +68,37 @@ class DailyTest(unittest.TestCase):
                 live[daily.CNN] = 3
                 with self.assertRaises(ValueError):
                     daily.restore("cnn", publishing=True)
+
+    def test_semis_due_and_retry(self):
+        now = datetime.fromisoformat("2026-12-21T09:15+08:00")
+        target = daily.due(now, "semis")
+        hour, minute, days = daily.plan()[0]["semis"]
+        self.assertEqual((target.hour, target.minute), (hour, minute))
+        self.assertIn(target.isoweekday(), days)
+        self.assertLessEqual(target, now)
+        current = {"checked": now.isoformat(), "failed": []}
+        self.assertTrue(daily.fresh("semis", {daily.SEMIS: current}, target))
+        current["failed"].append("gpu")
+        self.assertFalse(daily.fresh("semis", {daily.SEMIS: current}, target))
+
+    def test_semis_archive(self):
+        path = Path(__file__).resolve().parents[1] / "web/data_semis.js"
+        data = daily.parse(daily.SEMIS, path.read_text(encoding="utf-8"))
+        self.assertEqual(data["market"]["date"], data["market"]["days"][-1])
+        self.assertFalse(daily.belongs(daily.SEMIS, "etf"))
+        self.assertFalse(daily.belongs(daily.SEMIS, "cnn"))
+
+    def test_first_semis_publication_requires_real_archive_on_verify(self):
+        homepage = "<!DOCTYPE html><title>市场周期监控-首页</title>".encode()
+        with patch.dict(os.environ, GITHUB_RUN_ID="offline"), \
+             patch.object(daily.subprocess, "check_output", return_value=homepage), \
+             patch.object(daily, "FILES", {daily.SEMIS: "SEMIS"}), \
+             patch.object(daily, "save"), patch.object(daily.time, "sleep"):
+            self.assertIn(daily.SEMIS, daily.restore("site", publishing=True))
+            with self.assertRaises(ValueError):
+                daily.restore("semis")
+            with self.assertRaises(RuntimeError):
+                daily.verify()
 
 
 if __name__ == "__main__":

@@ -14,8 +14,10 @@ FILES = {
     "data_etf_official": "ETF_OFFICIAL_CONFIG",
     "data_etf_nasdaq": "ETF_NASDAQ_CONFIG",
     "data_fear_greed": "CNN_FNG_DATA",
+    "data_semis": "SEMIS",
 }
 CNN = "data_fear_greed"
+SEMIS = "data_semis"
 SCHEDULE = Path(__file__).with_name("workflows") / "schedule.yml"
 
 
@@ -25,7 +27,7 @@ def plan(path=SCHEDULE):
     entries = {}
     primary = {}
     pattern = (r'^\s*-\s+cron:\s*["\x27](\d+ \d+ \* \* ([1-7]-[1-7]))["\x27]'
-               r'[ \t]*#\s*(etf|cnn)-(main|retry)\s*\n\s*timezone:\s*Asia/Shanghai\s*$')
+               r'[ \t]*#\s*(etf|cnn|semis)-(main|retry)\s*\n\s*timezone:\s*Asia/Shanghai\s*$')
     rows = re.findall(pattern, text, re.M)
     if len(rows) != len(re.findall(r"^\s*-\s+cron:", text, re.M)):
         raise ValueError("Check cron syntax, task labels and Asia/Shanghai timezone")
@@ -39,8 +41,8 @@ def plan(path=SCHEDULE):
             if source in primary:
                 raise ValueError(f"Duplicate {source}-main")
             primary[source] = (hour, minute, range(first, last+1))
-    if set(primary) != {"etf", "cnn"}:
-        raise ValueError("Both primary schedules are required")
+    if set(primary) != {"etf", "cnn", "semis"}:
+        raise ValueError("Each collector needs one primary schedule")
     return primary, entries
 
 
@@ -50,7 +52,7 @@ def route():
     if not 0 <= window <= 15:
         raise ValueError("CNN window must fit the collection timeout (0-15 minutes)")
     with open(os.environ["GITHUB_OUTPUT"], "a") as out:
-        for source in ("cnn", "etf"):
+        for source in ("cnn", "etf", "semis"):
             print(f"{source}={str(source in sources).lower()}", file=out)
         print(f"window={window}", file=out)
 
@@ -69,7 +71,13 @@ def parse(name, text):
     if not match:
         raise ValueError(f"Invalid archive: {name}")
     data = json.loads(match[1])
-    if name == CNN:
+    if name == SEMIS:
+        if ("lium" in data or "quotes" in data or not data["market"]["days"]
+                or data["market"]["date"] != data["market"]["days"][-1]
+                or not all(data[k] for k in ("cloud", "gpu", "eps", "positions", "rates", "credit"))):
+            raise ValueError("Invalid public semiconductor data")
+        datetime.fromisoformat(data["checked"])
+    elif name == CNN:
         if not data["history"] or not data["indicators"] or not 0 <= data["headline"]["score"] <= 100:
             raise ValueError("Invalid CNN data")
     else:
@@ -83,6 +91,8 @@ def parse(name, text):
 
 
 def stamp(name, data):
+    if name == SEMIS:
+        return data["checked"], data["market"]["date"]
     if name == CNN:
         return data["asOf"], data["updated"]
     return data["config"]["latest"], data["totalFund"]["latestDate"]
@@ -96,12 +106,15 @@ def complete(data, target):
 
 
 def fresh(source, archives, target):
+    if source == "semis":
+        data = archives[SEMIS]
+        return datetime.fromisoformat(data["checked"]) >= target and not data["failed"]
     if source == "cnn":
         return datetime.fromisoformat(archives[CNN]["updated"]) >= target
     day = target.date().isoformat()
     return all(data["config"].get("checkedFor", "") >= day or
                (data["totalFund"]["latestDate"] >= day and data["config"]["latest"] >= day)
-               for name, data in archives.items() if name != CNN)
+               for name, data in archives.items() if belongs(name, source))
 
 
 def save(name, data):
@@ -110,7 +123,7 @@ def save(name, data):
 
 
 def belongs(name, source):
-    return source == ("cnn" if name == CNN else "etf")
+    return source == {CNN: "cnn", SEMIS: "semis"}.get(name, "etf")
 
 
 def published(name):
@@ -118,7 +131,12 @@ def published(name):
         "curl", "-fsSL", "--retry", "1", "--max-time", "25",
         f"https://bullrun-c80.pages.dev/{name}.js?run={os.environ['GITHUB_RUN_ID']}-{time.time_ns()}",
     ])
-    return parse(name, raw.decode("utf-8"))
+    text = raw.decode("utf-8")
+    # Pages serves index.html with HTTP 200 until this new archive's first deployment.
+    # Verification still requires the actual JSON, never the local fallback.
+    if name == SEMIS and "<title>市场周期监控-首页</title>" in text and text.lower().startswith("<!doctype html>"):
+        return None
+    return parse(name, text)
 
 
 def restore(source, publishing=False):
@@ -128,7 +146,12 @@ def restore(source, publishing=False):
             continue
         live = published(name)
         local = parse(name, Path(f"web/{name}.js").read_text(encoding="utf-8"))
-        data = max([live, local], key=lambda item: stamp(name, item))
+        if live is None:
+            if name != SEMIS or source != "site":
+                raise ValueError(f"Missing published archive: {name}")
+            data = local
+        else:
+            data = max([live, local], key=lambda item: stamp(name, item))
         if publishing and belongs(name, source):
             incoming = parse(name, Path(f"incoming/{name}.js").read_text(encoding="utf-8"))
             if stamp(name, incoming) < stamp(name, data):
@@ -179,13 +202,13 @@ def prepare(source):
 def validate(source):
     day = os.environ["DAILY_TARGET"]
     for name in FILES:
-        if (name == CNN) != (source == "cnn"):
+        if not belongs(name, source):
             continue
         data = parse(name, Path(f"web/{name}.js").read_text(encoding="utf-8"))
         latest = stamp(name, data)[0]
         if latest < os.environ["BASE_" + name]:
             raise ValueError(f"{name} regressed to {latest}")
-        if name != CNN:
+        if source == "etf":
             base = os.environ["BASE_" + name]
             for code in data["config"]["codes"]:
                 for row in data["series"][code]:

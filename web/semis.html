@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
+<title>美股半导体 · CycWatch</title>
+<link rel="stylesheet" href="nav.css">
+<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="semis.css">
+<script defer src="echarts.min.js"></script>
+<script defer src="data_semis.js"></script>
+<script defer src="semis.js"></script>
+<script defer src="nav.js?v=3"></script>
+</head>
+<body>
+<main class="wrap">
+<header>
+<h1>美股半导体</h1>
+<p>费城半导体指数与五家芯片公司 · 美股收盘表现及产业跟踪</p>
+<div class="data-date">美股收盘 <time id="asof">—</time></div>
+</header>
+<div id="notice" role="status">正在读取本地数据…</div>
+<div id="content" hidden>
+<div id="tickers" role="group" aria-label="选择指数或公司"></div>
+<div class="heroGrid">
+<section class="panel">
+<div class="head"><h2 id="priceTitle"></h2><div class="switch" id="priceTerm" aria-label="走势区间"></div></div>
+<div id="priceInfo" class="kpis"></div>
+<div id="priceChart" class="plot large" role="img" aria-label="区间累计涨跌幅对比纳斯达克100"></div>
+<div class="note" id="priceText"></div>
+</section>
+<section class="panel outlook">
+<div class="head"><h2>相似行情之后</h2><div class="switch" id="horizon" aria-label="观察期"></div></div>
+<div id="analogs" aria-live="polite"></div>
+</section>
+</div>
+<div class="sectionHead"><h2>影响股价的五组数据</h2><span>点击指标查看详情</span></div>
+<nav id="signals" aria-label="数据导航"></nav>
+<section class="panel" id="gpu">
+<div class="head"><h2>GPU 租金</h2><div class="switch" id="gpuMode" aria-label="租金口径"></div></div>
+<div id="gpuIntro" class="intro"></div>
+<div class="pair">
+<div>
+<div class="sub"><span>美元 / 卡时</span><div class="switch" id="gpuTerm" aria-label="GPU 时间区间"></div></div>
+<div id="gpuChart" class="plot" role="img" aria-label="GPU 租金周度走势"></div>
+</div>
+<div><div id="gpuTable"></div><div id="gpuRead" class="read"></div></div>
+</div>
+<div class="note">每家供应商先取报价中位数，再等权取中位数。只取完整周，少于 3 家不展示。按需与年约的供应商组合可能不同，报价也会受新增供给影响。<a href="https://getdeploying.com/dataset/gpu-prices">GetDeploying · GPU rental price history</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 已筛选并计算变动。</div>
+<div id="rentStudy">
+<div class="head"><h3>租金变化后，股价如何表现？</h3><div id="rentStock" class="switch" aria-label="租金与股价比较对象"></div></div>
+<div id="rentIntro" class="intro"></div>
+<div id="rentTable"></div>
+<p class="note">以按需中位数相对四周前的变化分组。完整报价周结束后，从下周二起首个共同交易日收盘算至再下一周同一规则的收盘。按周取样，窗口相接。每组不足 10 次隐藏收益。报价可能修订，未保存当时发布版本，结果只反映历史关联。</p>
+</div>
+<div id="usage"></div>
+</section>
+<section class="panel" id="eps">
+<div class="head"><h2>盈利预期与股价</h2><span id="epsDate"></span></div>
+<div id="epsTable"></div><div id="epsRead" class="read"></div>
+<div class="note">财年按公司口径。EPS 修订以同一目标财年、不同观察时点的一致预期计算，修订广度为上调与下调次数之差除以两者之和。股价按 20 个交易日，EPS 按 30 个自然日，窗口近似。点击代码查看 Yahoo Finance 分析页。</div>
+</section>
+<section class="panel" id="cloud">
+<div class="head"><h2>云厂商的资本开支</h2><div class="switch" id="cashMode" aria-label="财报口径"></div></div>
+<div class="intro" id="cashIntro"></div>
+<div class="pair">
+<div><div class="sub">四家合计 · 亿美元</div><div id="cashChart" class="plot" role="img" aria-label="经营现金流、资本开支及自由现金流"></div></div>
+<div><div id="cashTable"></div><div id="cashRead" class="read"></div></div>
+</div>
+<div class="note">按自然季度末对齐。简化自由现金流 = 经营现金流 − 现金购建支出。覆盖公司全部业务，包含非 AI 投资。占比为资本开支除以经营现金流。点击公司查看 Stock Analysis 财报现金流量表。</div>
+</section>
+<div class="double">
+<section class="panel" id="macro">
+<div class="head"><h2>利率与信用压力</h2><div class="switch" id="macroPick" aria-label="宏观指标"></div></div>
+<div id="macroInfo" class="kpis"></div>
+<div class="plot compact" id="macroChart" role="img" aria-label="实际利率或信用压力历史"></div>
+<div class="read" id="macroRead"></div>
+<div class="note"><a href="https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_real_yield_curve">美国财政部 · 10 年期实际利率</a> · <a href="https://www.financialresearch.gov/financial-stress-index/">OFR 金融压力指数</a> 的信用分项衡量全球信用压力，数值越高压力越大，不能按美债利差基点解读。</div>
+</section>
+<section class="panel" id="funds">
+<div class="head"><h2>纳指期货杠杆资金</h2><div id="posPick" class="switch" aria-label="持仓口径"></div></div>
+<div id="posInfo" class="kpis"></div>
+<div class="plot compact" id="posChart" role="img" aria-label="纳指期货净仓或多空持仓"></div>
+<div class="read" id="posRead"></div>
+<div class="note"><a href="https://publicreporting.cftc.gov/Commitments-of-Traders/TFF-Futures-Only/gpe5-46if">CFTC · TFF Futures Only</a> · 20974+，杠杆基金，单位为合约张数。报告持仓日早于公布日，包含对冲及套利，无法据此推算科技股现货仓位。</div>
+</section>
+</div>
+<details class="panel method"><summary>数据日期、历史统计与使用限制</summary><div id="methodBody"></div></details>
+</div>
+</main>
+</body></html>

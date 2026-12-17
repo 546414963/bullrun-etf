@@ -1,2 +1,5 @@
 /data_fear_greed.js
   Cache-Control: no-cache, must-revalidate
+
+/data_semis.js
+  Cache-Control: no-cache, must-revalidate

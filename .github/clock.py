@@ -10,6 +10,8 @@ def config():
     times = []
     primary, entries = plan()
     for source, (hour, minute, days) in primary.items():
+        if source == "semis":  # GitHub only, no extra Cloudflare cron invocations
+            continue
         hours.add((hour - 8) % 24)
         minutes.add(minute)
         # Cloudflare uses 1=Sunday. Before 08:00 Beijing it is still yesterday UTC.

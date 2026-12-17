@@ -33,6 +33,11 @@ on:
       timezone: Asia/Shanghai
     - cron: "43 11 * * 2-6"  # cnn-retry
       timezone: Asia/Shanghai
+    # 半导体按美股收盘后的北京时间周二至周六检查，仅 GitHub 调度。
+    - cron: "30 16 * * 2-6"  # semis-main
+      timezone: Asia/Shanghai
+    - cron: "30 22 * * 2-6"  # semis-retry
+      timezone: Asia/Shanghai
 
 env:
   CNN_WINDOW_MINUTES: 10
@@ -51,6 +56,7 @@ jobs:
     outputs:
       etf: ${{ steps.plan.outputs.etf }}
       cnn: ${{ steps.plan.outputs.cnn }}
+      semis: ${{ steps.plan.outputs.semis }}
       window: ${{ steps.plan.outputs.window }}
     steps:
       - uses: actions/checkout@v4
@@ -63,6 +69,12 @@ jobs:
     needs: route
     if: needs.route.outputs.etf == 'true'
     uses: ./.github/workflows/deploy.yml
+    secrets: inherit
+
+  semis:
+    needs: route
+    if: needs.route.outputs.semis == 'true'
+    uses: ./.github/workflows/semis.yml
     secrets: inherit
 
   cnn:

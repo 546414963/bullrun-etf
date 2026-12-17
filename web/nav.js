@@ -11,6 +11,7 @@
 
   /* 内嵌 SVG 图标（零外部资源依赖）。stroke="currentColor" 继承父级 var(--nav-item-color) 配色 */
   var ICONS={
+    chip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/></svg>',
     etf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18.5h18"/><path d="m4.5 14.5 4.7-5 3.5 2.8L20 5.5"/><path d="M15.4 5.5H20V10"/></svg>',
     nasdaq:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.3 2.4 3.4 5.3 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.3-3.4-8.5S9.7 5.9 12 3.5Z"/></svg>',
     industry:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20.5h18"/><path d="M4 20.5V10l5 3V10l5 3V6l6 3.5v11"/><path d="M8 17h1M12 17h1M16 17h1"/></svg>',
@@ -25,6 +26,7 @@
      match:['official.html','etf.html','dividend.html','csi500.html','chinext.html']},
     {id:'nasdaq',   label:'纳指ETF', color:'#1fc7b0', icon:ICONS.nasdaq, route:'nasdaq.html',
      match:['nasdaq.html']},
+    {id:'semis', label:'美股半导体', color:'#3b68da', icon:ICONS.chip, route:'semis.html', match:['semis.html']},
     {id:'feargreed', label:'恐慌与贪婪', color:'#f59042', icon:ICONS.etf, route:'fear-greed.html',
      match:['fear-greed.html','fear-greed-history.html']},
     {id:'industry', label:'行业ETF', color:'#e0457b', icon:ICONS.industry, route:'industry_metal.html',
@@ -155,6 +157,7 @@
     var tables=document.querySelectorAll('table');
     for(var ti=0;ti<tables.length;ti++){
       var t=tables[ti];
+      if(t.hasAttribute('data-responsive-cards')) continue;
       if(!t.offsetParent) continue;                 /* 折叠面板内隐藏表格跳过，展开时由 click/resize 再算 */
       var box=t.parentNode;
       while(box && box!==document.body && !(box.classList && box.classList.contains('tbl-scroll'))) box=box.parentNode;
