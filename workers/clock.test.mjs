@@ -14,10 +14,10 @@ test('simulate one week of Cloudflare UTC ticks without calling GitHub', async t
     return {ok:true};
   });
   const expected = [];
-  for (let i=0; i<7*1440; i++) {
-    const date = new Date(Date.UTC(2026,11,13,0,i));
+  for (const [month,season] of [[11,'winter'],[6,'summer']]) for (let i=0; i<7*1440; i++) {
+    const date = new Date(Date.UTC(2026,month,13,0,i));
     const local = new Date(+date+8*3600000);
-    const due = config.vars.TIMES.filter(t => t.days.includes(local.getUTCDay()||7)
+    const due = config.vars.TIMES.filter(t => (!t.season || t.season === season) && t.days.includes(local.getUTCDay()||7)
       && t.hour === local.getUTCHours() && t.minute === local.getUTCMinutes());
     expected.push(...new Set(due.map(t=>t.cron)));
     if (weekdays.includes(date.getUTCDay()+1) && hours.includes(date.getUTCHours())

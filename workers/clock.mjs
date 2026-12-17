@@ -3,8 +3,9 @@ export default {
   async scheduled(event, env) {
     const now = new Date(event.scheduledTime + 8 * 3600000);
     const day = now.getUTCDay() || 7;
-    const triggers = env.TIMES.filter(({hour, minute, days}) =>
-      now.getUTCHours() === hour && now.getUTCMinutes() === minute && days.includes(day)
+    const triggers = env.TIMES.filter(({hour, minute, days, season}) =>
+      now.getUTCHours() === hour && now.getUTCMinutes() === minute && days.includes(day) &&
+      (!season || season === nySeason(event.scheduledTime))
     );
     for (const cron of new Set(triggers.map(t => t.cron))) {
       const result = await fetch(
@@ -25,3 +26,10 @@ export default {
     }
   }
 };
+
+function nySeason(time) {
+  const hour = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', hour: '2-digit', hourCycle: 'h23'
+  }).format(time);
+  return (new Date(time).getUTCHours() - Number(hour) + 24) % 24 === 4 ? 'summer' : 'winter';
+}

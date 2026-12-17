@@ -8,6 +8,7 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 BJT = timezone(timedelta(hours=8))
 FILES = {
@@ -21,13 +22,17 @@ SEMIS = "data_semis"
 SCHEDULE = Path(__file__).with_name("workflows") / "schedule.yml"
 
 
-def plan(path=SCHEDULE):
+def season(now):
+    return "summer" if now.astimezone(ZoneInfo("America/New_York")).dst() else "winter"
+
+
+def plan(path=SCHEDULE, active=None):
     """Read the tagged cron entries GitHub itself uses, without installing YAML packages."""
     text = path.read_text(encoding="utf-8")
     entries = {}
     primary = {}
     pattern = (r'^\s*-\s+cron:\s*["\x27](\d+ \d+ \* \* ([1-7]-[1-7]))["\x27]'
-               r'[ \t]*#\s*(etf|cnn|semis)-(main|retry)\s*\n\s*timezone:\s*Asia/Shanghai\s*$')
+               r'[ \t]*#\s*(etf|cnn|semis)-(main|retry|summer|winter)\s*\n\s*timezone:\s*Asia/Shanghai\s*$')
     rows = re.findall(pattern, text, re.M)
     if len(rows) != len(re.findall(r"^\s*-\s+cron:", text, re.M)):
         raise ValueError("Check cron syntax, task labels and Asia/Shanghai timezone")
@@ -36,8 +41,11 @@ def plan(path=SCHEDULE):
         first, last = map(int, days.split("-"))
         if minute > 59 or hour > 23 or first > last:
             raise ValueError(cron)
-        entries.setdefault(cron, set()).add(source)
-        if kind == "main":
+        entries.setdefault(cron, set())
+        if kind in ("summer", "winter") and active and active != kind:
+            continue
+        entries[cron].add(source)
+        if kind != "retry":
             slots = primary.setdefault(source, [])
             slot = (hour, minute, range(first, last+1))
             if slot in slots or (slots and source != "cnn"):
@@ -49,7 +57,7 @@ def plan(path=SCHEDULE):
 
 
 def route():
-    sources = plan()[1][os.environ["TRIGGER"]]
+    sources = plan(active=season(datetime.now(BJT)))[1][os.environ["TRIGGER"]]
     window = int(os.environ["CNN_WINDOW_MINUTES"])
     if not 0 <= window <= 15:
         raise ValueError("CNN window must fit the collection timeout (0-15 minutes)")
@@ -62,7 +70,7 @@ def route():
 def due(now, source, path=SCHEDULE):
     # GitHub 可能延迟到次日。按北京时间寻找已到期的最近一次工作日任务。
     targets = []
-    for hour, minute, weekdays in plan(path)[0][source]:
+    for hour, minute, weekdays in plan(path, season(now))[0][source]:
         target = now.astimezone(BJT).replace(hour=hour, minute=minute, second=0, microsecond=0)
         while target > now or target.isoweekday() not in weekdays:
             target -= timedelta(days=1)

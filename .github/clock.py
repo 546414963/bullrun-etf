@@ -9,6 +9,7 @@ def config():
     hours, minutes, weekdays = set(), set(), set()
     times = []
     primary, entries = plan()
+    seasonal = {s: plan(active=s)[0]["cnn"] for s in ("summer", "winter")}
     slots = ((source, slot) for source in ("etf", "cnn") for slot in primary[source])
     for source, (hour, minute, days) in slots:
         hours.add((hour - 8) % 24)
@@ -19,6 +20,10 @@ def config():
                     list(map(int, c.split()[:2])) == [minute, hour] and
                     c.endswith(f"{days.start}-{days.stop-1}"))
         times.append(dict(hour=hour, minute=minute, days=list(days), cron=cron))
+        if source == "cnn":
+            valid = [s for s, slots in seasonal.items() if (hour, minute, days) in slots]
+            if len(valid) == 1:
+                times[-1]["season"] = valid[0]
     def field(values):
         return ",".join(map(str, sorted(values)))
     return {
