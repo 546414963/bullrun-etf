@@ -1,13 +1,15 @@
 """Refresh issuer repurchases from public disclosures. Amounts are millions of local currency."""
 import html
 import json
+import math
 import re
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from email.utils import parsedate_to_datetime
 from urllib.parse import urljoin, urlsplit
 from xml.etree import ElementTree
+from zoneinfo import ZoneInfo
 
 IR = {
     "MU": "https://investors.micron.com",
@@ -18,6 +20,10 @@ IR = {
 }
 REPORTS = "/feed/FinancialReport.svc/GetFinancialReportList?LanguageId=1"
 SK_CASH = "https://stockanalysis.com/quote/krx/000660/financials/cash-flow-statement/?p=quarterly"
+CAP_URLS = {
+    k: "https://stockanalysis.com/" + ("quote/krx/000660" if k == "SK" else "stocks/"+k.lower())
+       + "/financials/ratios/?p=quarterly" for k in IR
+}
 AMD_REPORTS = "/financial-information/financial-results"
 FEEDS = {k: v + {"SK": "/en/feed/", "AMD": "/news-events/press-releases/rss"}.get(
     k, "/rss/PressRelease.aspx?LanguageId=1") for k, v in IR.items()}
@@ -203,6 +209,48 @@ def korean_cash(page):
     return result
 
 
+def capitalization(symbol, page, now, previous=None):
+    """Read current and quarter-end equity market values, in millions like the buybacks."""
+    previous = previous or {}
+    uid, currency, zone = (("KRX-000660", "KRW", "Asia/Seoul") if symbol == "SK"
+                           else (symbol, "USD", "America/New_York"))
+    quote = re.search(r'\bquote:\{([^{}]+)\}', page)
+    profile = re.search(r'curr:\{main:"(\w+)",price:"(\w+)",[^}]*\},marketCap:(\d+(?:\.\d+)?),', page)
+    if (not quote or f'uid:"{uid}"' not in quote[1] or not profile
+            or profile[1] != currency or profile[2] != currency):
+        raise ValueError("wrong market cap symbol or currency")
+    timestamp = re.search(r'\bts:(\d{13})(?:\.\d+)?(?:,|$)', quote[1])
+    trading_day = re.search(r'\btd:"(\d{4}-\d\d-\d\d)"', quote[1])
+    if not timestamp or not trading_day:
+        raise ValueError("undated market cap")
+    at = datetime.fromtimestamp(int(timestamp[1])/1000, timezone.utc).replace(microsecond=0)
+    if (at.astimezone(ZoneInfo(zone)).date().isoformat() != trading_day[1]
+            or not -timedelta(minutes=15) <= now-at <= timedelta(days=10)
+            or (previous and at < datetime.fromisoformat(previous["asOf"]))):
+        raise ValueError("invalid or regressed market cap date")
+
+    # The first cell is the current snapshot. Never assign it to the last fiscal quarter.
+    block = re.search(r'financialData:\{datekey:(\[[^\]]+\])[^{}]*?\bmarketcap:(\[[^\]]+\])', page)
+    if not block or 'statement:"ratios",period:"quarterly"' not in page:
+        raise ValueError("missing quarterly market caps")
+    dates, caps = map(json.loads, block.groups())
+    def valid(value):
+        return type(value) in (int,float) and math.isfinite(value) and value > 0
+    if (not dates or dates[0] != "TTM" or len(dates) != len(caps) or len(set(dates)) != len(dates)
+            or not valid(caps[0]) or not math.isclose(caps[0], float(profile[3]), rel_tol=1e-10)):
+        raise ValueError("inconsistent market cap columns")
+    history = dict(previous.get("quarters", {}))
+    for day, value in zip(dates[1:], caps[1:], strict=True):
+        if date.fromisoformat(day).isoformat() > trading_day[1]:
+            raise ValueError("future market cap quarter")
+        if value is not None:
+            if not valid(value):
+                raise ValueError("invalid quarter-end market cap")
+            history[day] = round(value) / 1_000_000
+    return dict(value=round(caps[0])/1_000_000, currency=currency, asOf=at.isoformat(),
+                date=trading_day[1], quarters=history, url=CAP_URLS[symbol])
+
+
 def adjacent(key, offset=-1):
     n = int(key[:4])*4 + int(key[-1])-1 + offset
     return f"{n//4}Q{n%4+1}"
@@ -322,6 +370,11 @@ def refresh(old, now, get):
         except Exception as exc:
             print("buybacks feed", symbol, type(exc).__name__)
             item["failed"].append("公告")
+        try:
+            item["cap"] = capitalization(symbol, get(CAP_URLS[symbol]), now, previous.get("cap"))
+        except Exception as exc:
+            print("buybacks market cap", symbol, type(exc).__name__)
+            item["failed"].append("市值")
         return symbol, item
     with ThreadPoolExecutor(max_workers=3) as pool:
         return dict(pool.map(update, IR))

@@ -175,6 +175,11 @@ def restore(source, publishing=False):
             for section in ("buybacks", "cta"):
                 if not data.get(section) and local.get(section):
                     data = {**data, section: local[section]}
+            # 首次上线时，给较新的云端财报补上市值，保留该公司的线上回购记录。
+            for key, company in data.get("buybacks", {}).items():
+                cap = local.get("buybacks", {}).get(key, {}).get("cap")
+                if cap and company.get("rows") and not company.get("cap"):
+                    company["cap"] = cap
             # A newer semiconductor snapshot may still carry the previous model schema.
             seed, current = local.get("cta", {}), data.get("cta", {})
             if seed.get("version", 1) > current.get("version", 1):

@@ -1,6 +1,8 @@
 .balanceHead{margin:20px 0 10px;gap:3px 12px}
 .balanceHead h2{font-size:17px}
-#balanceTotal{font-size:12px;color:var(--muted)}
+#balanceTotal{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 14px}
+#balanceTotal b{font-size:14px;color:#1b407a;white-space:nowrap}
+#capDates{font-size:12px;color:var(--muted);margin:8px 0 0;line-height:1.65;display:flex;gap:0 12px;flex-wrap:wrap}
 #issuers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;scroll-margin-top:12px}
 #issuers button{background:white;border:1px solid #dce5ef;padding:13px 16px;border-radius:11px;text-align:left;box-shadow:0 2px 5px #173d6a06}
 #issuers .issuerName{display:flex;align-items:baseline;justify-content:space-between;gap:2px 5px;flex-wrap:wrap;color:inherit}
@@ -8,6 +10,10 @@
 #issuers .available b{color:#193e92;font-size:24px;letter-spacing:-.02em;margin-right:2px}
 #issuers .asAt{display:block;letter-spacing:0;white-space:nowrap}
 #issuers .shortPlan{display:none}
+#issuers .capShare{display:flex;align-items:center;justify-content:space-between;gap:2px 5px;margin-top:10px;padding-top:7px;border-top:1px solid #dfe7f1}
+.capShare em,.capMain em{font-size:17px;font-weight:700;font-style:normal;color:#067265}
+#issuers [aria-pressed=true] .capShare{border-color:#ffffff38}
+#issuers [aria-pressed=true] .capShare em{color:#9df0dd}
 #issuers [aria-pressed=true] .available b{color:white}
 #issuers button:hover{border-color:#799cec}
 #issuers strong{font-size:15px}
@@ -40,6 +46,11 @@ button:disabled{opacity:.5;cursor:default}
 #highlight .subsequent{color:#93530e;margin-top:4px}
 #highlight .major{color:#193e92;font-weight:700;font-size:32px;line-height:1.45;margin:5px 0}
 .major span{font-size:14px}
+.capMain,.capDetail{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 6px;color:#506481;font-size:12px}
+.capMain em{font-size:20px;margin-left:3px}
+.capDetail{border-top:1px solid #d7e2f3;padding-top:8px;margin:3px 0 10px}
+.capDetail b{white-space:nowrap}
+#highlight .capDetail b{font-size:13px}
 #timeline ul{list-style:none;padding:0;margin:0 0 0 4px}
 #timeline li{position:relative;padding:0 0 15px 16px;border-left:1px solid #dbe5f1}
 #timeline li:first-child{margin-top:19px}
@@ -50,14 +61,16 @@ button:disabled{opacity:.5;cursor:default}
 #timeline li strong{color:#203555;font-size:13px}
 #timeline p{font-size:12px;margin-top:3px}
 #timeline details{margin-top:12px}
+#comparison{container-type:inline-size}
 #numbers{margin-top:16px}
 #numbers tr:has([aria-pressed=true]){background:#f5f9ff}
 #numbers td{font-size:14px;padding:12px 10px}
 #numbers button{font-weight:600;color:#264f9b}
 #numbers button:hover{text-decoration:underline}
 #numbers :is(.peers td:nth-child(4),.history td:nth-child(3)){font-weight:650}
-#numbers .peers td:last-child b{display:block;color:#1b427b;font-size:16px}
-#numbers .peers td:last-child small{display:block;color:#556c88;font-size:11px}
+#numbers .peers td:nth-child(8) b{display:block;color:#1b427b;font-size:16px}
+#numbers .peers td:nth-child(8) small{display:block;color:#556c88;font-size:11px}
+#numbers .capCell a{font-weight:650;color:#067265;white-space:nowrap}
 .mini{display:flex;justify-content:flex-end;gap:4px;align-items:flex-end;height:28px}
 .mini i{background:#7497ea;border-radius:2px 2px 0 0;width:9px}
 .mini i:last-child{background:#2955b8}
@@ -73,18 +86,22 @@ button:disabled{opacity:.5;cursor:default}
 @media(max-width:1070px){
  #highlight{margin-top:10px}
  #timeline .head{justify-content:flex-start;gap:4px 14px}
+ #numbers td{font-size:13px;padding:9px 6px}
 }
 @media(max-width:990px){
- #numbers td{font-size:13px;padding:9px 6px}
  #numbers small{display:block;margin:1px 0 0}
  .mini{gap:2px}
  .mini i{width:7px}
-}
-@media(max-width:900px){
  #issuers button{padding:9px}
  #issuers .available b{font-size:18px}
  #issuers span{font-size:11px}
- #numbers .peers td:last-child b{font-size:14px}
+ #numbers .peers td:nth-child(8) b{font-size:14px}
+ #issuers .capShare em{font-size:15px}
+}
+@media(min-width:861px) and (max-width:920px){
+ #issuers{gap:7px}
+ #issuers button{padding-inline:6px}
+ #issuers .asAt,#issuers .planName{font-size:10px}
 }
 @media(max-width:830px){
  #issuers{gap:6px;grid-template-columns:repeat(6,minmax(0,1fr))}
@@ -92,6 +109,7 @@ button:disabled{opacity:.5;cursor:default}
  #issuers .issuerName{align-items:center}
  #issuers .available{margin:4px 0 1px}
  #issuers .available b{display:block;font-size:19px}
+ #issuers .capShare{margin:7px 3px 0;padding-top:5px;justify-content:center}
  #issuers strong{font-size:13px}
  #issuers span{font-size:10px}
  #issuers button:nth-child(n+4){grid-column:span 3}
@@ -100,6 +118,13 @@ button:disabled{opacity:.5;cursor:default}
  #figures div+div{padding-left:9%}
  #figures span{font-size:11px}
  #figures strong{font-size:clamp(16px,4.2vw,22px)}
+ #chart{height:218px}
+ .switch button{padding:5px 7px}
+ #legends{gap:10px}
+ #range{gap:1px}
+ #range button{padding:4px 6px}
+}
+@container (max-width:760px){
  #numbers table,#numbers tbody{display:block;white-space:normal}
  #numbers thead{position:absolute;clip-path:inset(100%);overflow:hidden;height:1px;width:1px}
  #numbers tr{display:grid;align-items:center;gap:8px 4px;padding:10px 5px;border-bottom:1px solid #e1eaf6;grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -108,23 +133,20 @@ button:disabled{opacity:.5;cursor:default}
  #numbers td:nth-child(2){text-align:right;font-size:11px;color:var(--muted)}
  #numbers .peers td:nth-child(3){grid-column:3;grid-row:1}
  #numbers .peers td:nth-child(7){grid-column:1;grid-row:2;color:var(--muted);font-size:11px}
- #numbers .peers td:last-child{grid-column:2/4;grid-row:2;text-align:right}
- #numbers .peers td:last-child b,#numbers .peers td:last-child small{display:inline-block;margin-left:5px}
- #numbers .peers td:last-child:before,#numbers .history td:last-child:before{content:"剩余 ";font-size:11px;color:var(--muted)}
+ #numbers .peers td:nth-child(8){grid-column:2/4;grid-row:2;text-align:right}
+ #numbers .peers td:nth-child(8) b,#numbers .peers td:nth-child(8) small{display:inline-block;margin-left:5px}
+ #numbers .peers td:nth-child(8):before,#numbers .history td:nth-child(8):before{content:"剩余 ";font-size:11px;color:var(--muted)}
  #numbers .peers td:nth-child(n+4):nth-child(-n+6){grid-row:3}
  #numbers .history td:nth-child(7){grid-column:3;grid-row:1;text-align:right}
  #numbers .history td:nth-child(6){grid-column:1/3;grid-row:3;font-size:12px}
- #numbers .history td:last-child{grid-column:3;grid-row:3;text-align:right;font-size:12px}
+ #numbers .history td:nth-child(8){grid-column:3;grid-row:3;text-align:right;font-size:12px}
+ #numbers td:nth-child(9){grid-column:1/4;grid-row:4;display:flex;justify-content:space-between;align-items:center;border-top:1px dashed #dfe7f1;padding-top:6px}
+ #numbers td:nth-child(9):before{content:attr(data-label);font-size:12px;color:var(--muted)}
  #numbers .history td:nth-child(6):before{content:"员工代扣　";color:var(--muted)}
  #numbers .history td:nth-child(n+3):nth-child(-n+5):before,#numbers .peers td:nth-child(n+4):nth-child(-n+6):before{content:attr(data-label);display:block;color:var(--muted);font-size:11px;font-weight:400}
  #numbers .history td:nth-child(4),#numbers .peers td:nth-child(5){text-align:center}
  #numbers .history td:nth-child(5),#numbers .peers td:nth-child(6){text-align:right}
  #numbers small{font-size:10px}
- #chart{height:218px}
- .switch button{padding:5px 7px}
- #legends{gap:10px}
- #range{gap:1px}
- #range button{padding:4px 6px}
 }
 @media(max-width:450px){
  #range{margin-left:auto}
@@ -134,7 +156,10 @@ button:disabled{opacity:.5;cursor:default}
  #issuers .asAt{font-size:10px}
  #issuers .available b{font-size:17px}
  #issuers button{padding:8px 2px}
- #balanceTotal{font-size:11px}
+ #balanceTotal,#capDates{font-size:11px}
+ #balanceTotal b{font-size:12px}
+ #issuers .capShare{flex-direction:column;gap:0}
+ .capMain em{font-size:17px}
 }
 @media(max-width:375px){
  #issuers strong{font-size:11px}
@@ -142,8 +167,8 @@ button:disabled{opacity:.5;cursor:default}
  #issuers .ticker:has(+.shortPlan),#issuers .planName{display:none}
  #issuers .available b{font-size:15px}
  #issuers .asAt{font-size:9px}
- #numbers .peers td:last-child small{font-size:10px}
- #numbers .peers td:last-child{grid-column:1/4}
+ #numbers .peers td:nth-child(8) small{font-size:10px}
+ #numbers .peers td:nth-child(8){grid-column:1/4}
  #numbers .peers td:nth-child(7){grid-column:1;z-index:1;justify-self:start}
  #figures strong{font-size:15px}
  #figures div+div{padding-left:4%}

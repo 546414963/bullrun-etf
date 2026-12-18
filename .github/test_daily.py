@@ -139,6 +139,18 @@ class DailyTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"series"):
             daily.check_cta(model)
 
+    def test_cap_seed_preserves_newer_filings_and_live_market_cap(self):
+        local = daily.parse(daily.SEMIS, Path("web/data_semis.js").read_text(encoding="utf-8"))
+        online = {"MU": {"rows": {"2098Q4": {"buy": 27}}},
+                  "SK": {"rows": {"2098Q4": {"buy": 34}}, "cap": {"value": 8120000}}}
+        live = dict(local, checked="2099-01-01T00:00:00+00:00", buybacks=online)
+        with patch.object(daily, "FILES", {daily.SEMIS: "SEMIS"}), \
+             patch.object(daily, "published", return_value=live), patch.object(daily, "save"):
+            merged = daily.restore("site", publishing=True)[daily.SEMIS]["buybacks"]
+            self.assertEqual(merged["MU"]["cap"], local["buybacks"]["MU"]["cap"])
+            self.assertEqual(merged["MU"]["rows"]["2098Q4"]["buy"], 27)
+            self.assertEqual(merged["SK"]["cap"]["value"], 8120000)
+
     def test_first_semis_publication_requires_real_archive_on_verify(self):
         homepage = "<!DOCTYPE html><title>市场周期监控-首页</title>".encode()
         with patch.dict(os.environ, GITHUB_RUN_ID="offline"), \

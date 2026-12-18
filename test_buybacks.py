@@ -1,7 +1,7 @@
 """Offline checks for cash flow conventions and incremental updates."""
 import json
 import unittest
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 import collect_buybacks as b
@@ -119,6 +119,38 @@ class BuybacksTest(unittest.TestCase):
         self.assertEqual(first[0]["url"],"https://ir.amd.com/new")
         self.assertEqual(b.announcements("AMD",feed,first), first)
 
+    cap_page = """quote:{td:"2026-12-18",ts:1797607200973.4436,uid:"MU"},
+        curr:{main:"USD",price:"USD",dividend:"USD",financial:"USD"},marketCap:872367259687,uid:"MU",
+        statement:"ratios",period:"quarterly",
+        financialData:{datekey:["TTM","2026-12-03","2026-09-03","2026-05-28"],
+        marketcap:[872367259687,863798505624,1082139341562.0001,null]}"""
+    cap_now = datetime(2026,12,18,15,30,tzinfo=timezone.utc)
+
+    def test_current_cap_is_separate_from_quarter_end(self):
+        result = b.capitalization("MU",self.cap_page,self.cap_now)
+        self.assertEqual(result["asOf"],"2026-12-18T15:20:00+00:00")
+        self.assertEqual(result["value"],872367.259687)
+        self.assertEqual(result["quarters"],{"2026-12-03":863798.505624,"2026-09-03":1082139.341562})
+        result["quarters"]["2024-01-01"] = 150000
+        self.assertEqual(b.capitalization("MU",self.cap_page,self.cap_now,result),result)
+        kr = self.cap_page.replace("MU","KRX-000660").replace("USD","KRW").replace(
+            "1797607200973.4436","1797575429000").replace("872367259687","871117830100000")
+        cap = b.capitalization("SK",kr,self.cap_now)
+        self.assertEqual((cap["currency"],cap["value"]),("KRW",871117830.1))
+
+    def test_market_cap_guards(self):
+        for before,after in (("USD","KRW"),("MU","AMD"),("TTM","2026-12-17"),
+                             ("2026-12-18","2026-12-17"),("2026-12-03","2027-12-03"),
+                             ("872367259687","0"),("863798505624,",""),("quarterly","annual"),
+                             ("[872367259687","[872367259"),("863798505624","-25")):
+            with self.subTest(change=(before,after)), self.assertRaises(ValueError):
+                b.capitalization("MU",self.cap_page.replace(before,after),self.cap_now)
+        for days in (-1,11):
+            with self.assertRaises(ValueError):
+                b.capitalization("MU",self.cap_page,self.cap_now+timedelta(days=days))
+        with self.assertRaises(ValueError):
+            b.capitalization("MU",self.cap_page,self.cap_now,{"asOf":self.cap_now.isoformat()})
+
     def test_failure_isolation(self):
         old = semis.load(semis.PUBLIC)["buybacks"]
         feed = "<rss><channel><item><title>Other news</title></item></channel></rss>"
@@ -133,8 +165,9 @@ class BuybacksTest(unittest.TestCase):
             data = b.refresh(old, datetime(2027, 3, 1, tzinfo=timezone.utc), get)
         self.assertEqual(data["MU"]["rows"],old["MU"]["rows"])
         self.assertEqual(data["MU"]["checked"],old["MU"]["checked"])
-        self.assertEqual(data["MU"]["failed"],["财报"])
-        self.assertEqual(data["SK"]["failed"],[])
+        self.assertEqual(data["MU"]["failed"],["财报","市值"])
+        self.assertEqual(data["SK"]["failed"],["市值"])
+        self.assertEqual(data["SK"]["cap"],old["SK"]["cap"])
         self.assertEqual(data["SK"]["rows"]["2026Q4"]["buy"],1234)
         self.assertEqual(data["SK"]["rows"]["2026Q3"],old["SK"]["rows"]["2026Q3"])
 

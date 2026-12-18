@@ -10,17 +10,17 @@
 <link rel="stylesheet" href="nav.css">
 <link rel="stylesheet" href="dashboard.css">
 <link rel="stylesheet" href="semis.css">
-<link rel="stylesheet" href="buybacks.css?v=2">
+<link rel="stylesheet" href="buybacks.css?v=3">
 <script defer src="echarts.min.js"></script>
 <script defer src="data_semis.js"></script>
-<script defer src="buybacks.js?v=2"></script>
+<script defer src="buybacks.js?v=3"></script>
 <script defer src="nav.js?v=5"></script>
 </head>
 <body>
 <main class="wrap">
 <header>
 <h1>半导体股票回购</h1>
-<p>跟踪回购授权、剩余额度与季度现金支出</p>
+<p>跟踪剩余回购额度、占市值比例与季度现金支出</p>
 <div class="data-date">最近检查 <time id="asof">—</time></div>
 </header>
 <nav class="semis-tabs" aria-label="半导体看板"><a href="semis.html">行情与产业</a><a href="buybacks.html" aria-current="page">股票回购</a></nav>
@@ -28,6 +28,7 @@
 <div id="dashboard" hidden>
 <div class="head balanceHead"><h2>剩余回购额度</h2><span id="balanceTotal"></span></div>
 <div id="issuers" role="group" aria-label="选择半导体公司"></div>
+<p id="capDates"></p>
 <div class="heroGrid" id="focus">
 <section class="panel trend">
 <div class="head">
@@ -67,6 +68,8 @@
 </section>
 <details class="panel methods">
 <summary>数据来源与计算方法</summary>
+<p>占市值比例 = 最近披露的剩余回购额度 ÷ 最近采集的公司总市值 × 100%。市值来自 Stock Analysis，按原币计算，采集时可能处于盘中。点击市值或占比可查看来源。四家美企合计按余额总和除以市值总和计算，仅在四家市值均可用且交易日相同时显示。</p>
+<p>逐季明细用当季末的额度和市值计算，缺少任一项时显示 —。占比反映剩余额度的相对规模，未来实际回购金额和成交价格可能不同。</p>
 <p>剩余额度取各公司最近一次可核实的披露，日期为余额对应的时点。美元合计按各自截至日汇总，仅供比较。授权、实际付款和注销的时间可能不同，不用新增授权或现金流推算实时余额。</p>
 <p>逐季明细只显示明确对应季末的余额。期后披露单独列在授权与进度中。SK 海力士按单轮计划统计，已完成的一轮余额计为 0，年度回购注销目标差额另列。</p>
 <p>财季按各公司财年标注。美光与高通使用财年累计现金流，本季金额等于本期累计减上季累计，第一季直接使用当期值。英伟达与 AMD 使用财报单季现金流。员工股权代扣税款单列。高通回购支出包含已付消费税。</p>

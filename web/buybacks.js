@@ -104,16 +104,53 @@
     balances[k] = entries;
     latest[k] = [...entries.values()].sort((a,b)=>b.date.localeCompare(a.date))[0];
   }
+  // Both the authorization balance and market cap are in millions of local currency.
+  const caps = {};
+  for (const k of names) {
+    const cap = data[k]?.cap;
+    if (cap?.currency === (k === "SK" ? "KRW" : "USD") && Number.isFinite(Date.parse(cap.asOf))) {
+      caps[k] = cap;
+    }
+  }
+  const validCap = v => Number.isFinite(v) && v > 0;
+  function share(value, cap) {
+    if (!Number.isFinite(value) || value < 0 || !validCap(cap)) return "—";
+    const pct = 100 * value / cap;
+    return pct > 0 && pct < .005 ? "<0.01%" : pct.toFixed(2)+"%";
+  }
+  const capTime = cap => new Date(Date.parse(cap.asOf) + 8*3600e3).toISOString().slice(0,16).replace("T"," ");
+  function capDetail(k) {
+    const cap = caps[k];
+    if (!validCap(cap?.value)) return '<div class="capDetail">暂无可核实的市值</div>';
+    return `<div class="capDetail"><span>总市值 <b>${money(cap.value,k)} ${unit(k)}</b></span>
+      ${source(cap.url,capTime(cap)+" 北京时间")}</div>`;
+  }
+  function capCell(k,entry,atQuarterEnd=false) {
+    const cap = caps[k];
+    const value = atQuarterEnd ? cap?.quarters?.[entry?.date] : cap?.value;
+    if (!entry || !validCap(value)) return "—";
+    const label = atQuarterEnd ? entry.date : capTime(cap)+" 北京时间";
+    return `<span class="capCell" title="${label} · 总市值 ${money(value,k)} ${unit(k)}">${source(cap.url,share(entry.value,value))}</span>`;
+  }
   const usd = names.filter(k=>k!=="SK");
-  $("balanceTotal").textContent = usd.every(k=>latest[k])
-    ? `四家美企合计约 ${money(usd.reduce((total,k)=>total+latest[k].value,0),"MU")} 亿美元 · 截至日不同`
-    : "各公司按最近披露的余额列示";
+  const allUsd = usd.every(k=>latest[k]);
+  const sameDate = usd.every(k=>validCap(caps[k]?.value) && caps[k].date && caps[k].date===caps.MU?.date);
+  if (allUsd) {
+    const total = usd.reduce((sum,k)=>sum+latest[k].value,0);
+    const combined = sameDate ? share(total,usd.reduce((sum,k)=>sum+caps[k].value,0)) : "—";
+    $("balanceTotal").innerHTML = `<span>四家美企合计约 <b>${money(total,"MU")} 亿美元</b></span><span>占合计市值 <b>${escape(combined)}</b></span>`;
+  } else $("balanceTotal").textContent = "各公司按最近披露的余额列示";
+  const times = Object.values(caps).map(capTime).sort();
+  const span = times.length<2 || times[0]===times.at(-1) ? times[0] :
+    times[0]+" – "+(times[0].slice(0,10)===times.at(-1).slice(0,10) ? times.at(-1).slice(11) : times.at(-1));
+  $("capDates").innerHTML = `<span>卡片日期为余额截至日</span><span>${span ? "市值快照（北京时间）"+span : "暂无市值快照"}</span>`;
   $("issuers").innerHTML = names.map(k => {
     const entry = latest[k];
     return `<button data-value="${k}" ${histories[k].length ? "" : "disabled"}>
       <span class="issuerName"><strong>${issuers[k][0]}</strong><span class="ticker">${issuers[k][1]}</span>${entry?.plan ? `<span class="shortPlan">${entry.plan}已完成</span>` : ""}</span>
       <span class="available"><b>${money(entry?.value,k)}</b> ${unit(k)}</span>
-      <span class="asAt">${entry?.plan ? `<span class="planName">${entry.plan} · </span>` : ''}${entry?.date || "尚无披露"}</span></button>`;
+      <span class="asAt">${entry?.plan ? `<span class="planName">${entry.plan} · </span>` : ''}${entry?.date || "尚无披露"}</span>
+      <span class="capShare">占市值 <em>${escape(share(entry?.value,caps[k]?.value))}</em></span></button>`;
   }).join("");
 
   const extra = {
@@ -158,7 +195,9 @@
     const hero = latest[k];
     const later = hero && (last.end > hero.date || (data[k].news || []).some(n=>n.date>hero.date && n.increase!=null));
     $("highlight").innerHTML = hero ? `<div class="head"><b>${hero.plan || ""}剩余回购额度</b>${source(hero.url,hero.date)}</div>
-      <div class="major">${money(hero.value,k)} <span>${unit(k)}</span></div>
+      <div class="capMain"><div class="major">${money(hero.value,k)} <span>${unit(k)}</span></div>
+        <div>占市值 <em>${escape(share(hero.value,caps[k]?.value))}</em></div></div>
+      ${capDetail(k)}
       <p>${hero.note}</p>${later?'<p class="subsequent">此后有新披露，最新余额尚待确认。</p>':''}` : "暂无已核实的剩余回购额度";
     const news = (data[k].news || []).filter(n=>n.increase == null).map(n => ({
       date:n.date, content:`<li><time>${escape(n.date)}</time><div>${source(n.url,n.title)}</div></li>`
@@ -224,11 +263,12 @@
   }
   function renderTable() {
     const history = view === "history", k = selected;
-    const cols = history ? ["财季","季末日期","单季回购","同比","滚动四季","员工代扣","来源","季末剩余额度"]
-      : ["公司","季末日期","近八季回购","单季回购","同比","滚动四季","单位","剩余回购额度"];
+    const cols = history ? ["财季","季末日期","单季回购","同比","滚动四季","员工代扣","来源","季末剩余额度","占季末市值"]
+      : ["公司","季末日期","近八季回购","单季回购","同比","滚动四季","单位","剩余回购额度","占市值"];
     const lines = history ? [...histories[k]].reverse().filter(r=>r.buy!=null || r.tax!=null).map(r=>[
       fy(r.key),r.end,money(r.buy,k),pct(r.yoy),money(r.ttm,k),money(r.tax,k),source(r.url,"原文"),
-      balances[k].has(r.end) ? source(balances[k].get(r.end).url,money(balances[k].get(r.end).value,k)) : "—"
+      balances[k].has(r.end) ? source(balances[k].get(r.end).url,money(balances[k].get(r.end).value,k)) : "—",
+      capCell(k,balances[k].get(r.end),true)
     ]) : names.filter(s=>histories[s].length).map(s=>{
       const rows = histories[s].slice(-8), last = rows.at(-1);
       const max = Math.max(1,...rows.map(r=>r.buy || 0));
@@ -236,13 +276,13 @@
          style="height:${Math.max(2,Math.round(r.buy/max*28))}px"></i>`).join("");
       return [`<button data-company="${s}" aria-pressed="${k===s}">${issuers[s][0]}<small>${issuers[s][1]}</small></button>`,
         last.end,`<div class="mini">${bars}</div>`,money(last.buy,s),pct(last.yoy),money(last.ttm,s),unit(s),
-        latest[s] ? `<b>${money(latest[s].value,s)}</b><small>${latest[s].plan || ""} ${source(latest[s].url,latest[s].date)}</small>` : "—"];
+        latest[s] ? `<b>${money(latest[s].value,s)}</b><small>${latest[s].plan || ""} ${source(latest[s].url,latest[s].date)}</small>` : "—",capCell(s,latest[s])];
     });
     $("tableTitle").textContent = history ? issuers[k][0]+" · "+unit(k) : "同业对照";
     $("numbers").innerHTML = `<table data-responsive-cards class="${view}"><thead><tr>${cols.map(c=>`<th>${c}</th>`).join("")}</tr></thead>
       <tbody>${lines.map(line=>`<tr>${line.map((v,i)=>`<td data-label="${cols[i]}">${v}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
-    $("tableNote").textContent = history ? "季末剩余额度仅列明确对应财季末的数值，点击数字查看来源。— 表示缺少可核实数据。"
-      : "各公司按各自最新财季列示。小图按公司独立缩放，灰色短线表示缺失。点击公司名称查看走势。";
+    $("tableNote").textContent = history ? "季末剩余额度与同一财季末的市值配对。点击额度或占比查看来源，— 表示缺少可核实数据。"
+      : "回购支出按最新财季列示，剩余额度按各自截至日列示，占比按最近采集的市值计算。点击占比查看市值来源。";
   }
   function pressed(id,val) {
     for (const b of $(id).querySelectorAll("button")) b.setAttribute("aria-pressed",String(b.dataset.value===String(val)));
