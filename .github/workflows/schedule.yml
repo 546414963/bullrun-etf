@@ -1,4 +1,5 @@
 name: 北京时间 · 采集与漏跑检查
+run-name: ${{ inputs.clock_id && format('clock {0}', inputs.clock_id) || github.event.schedule || github.event_name }}
 
 on:
   workflow_dispatch:
@@ -7,6 +8,10 @@ on:
         description: 北京时间 cron（供独立时钟调用，仍检查是否已采集）
         type: string
         required: true
+      clock_id:
+        description: 独立时钟的计划分钟或部署自检编号
+        type: string
+        required: false
   push:
     branches: [main]
     paths:
@@ -45,7 +50,7 @@ on:
       timezone: Asia/Shanghai
     - cron: "43 11 * * 2-6"  # cnn-retry
       timezone: Asia/Shanghai
-    # 半导体按美股收盘后的北京时间周二至周六检查，仅 GitHub 调度。
+    # 半导体按美股收盘后的北京时间周二至周六检查。
     - cron: "30 16 * * 2-6"  # semis-main
       timezone: Asia/Shanghai
     - cron: "30 22 * * 2-6"  # semis-retry

@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: bullrun-clock
@@ -19,7 +20,7 @@ concurrency:
 jobs:
   configure:
     runs-on: ubuntu-latest
-    timeout-minutes: 6
+    timeout-minutes: 24
     if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
@@ -45,11 +46,6 @@ jobs:
             echo "::error::Expected a fine-grained GitHub token in CLOUDFLARE_ETF_TOKEN or WORKER_DISPATCH_TOKEN."
             exit 1
           fi
-          # 只运行配置自检，验证令牌有调度权限，不触发任何数据采集。
-          curl -fsS -o /dev/null -H "Authorization: Bearer $DISPATCH_TOKEN" \
-            -H 'Content-Type: application/json' \
-            -d '{"ref":"main","inputs":{"trigger":"check"}}' \
-            "https://api.github.com/repos/$GITHUB_REPOSITORY/actions/workflows/schedule.yml/dispatches"
           unset DISPATCH_TOKEN
           api=https://api.cloudflare.com/client/v4/accounts
           account=$(curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api" | jq -er '.result | select(length == 1) | .[0].id')
@@ -70,8 +66,28 @@ jobs:
           trap 'rm -f "$file"' EXIT
           jq -n '{DISPATCH_TOKEN: env.DISPATCH_TOKEN}' > "$file"
           unset DISPATCH_TOKEN
+          python3 .github/clock.py "probe-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           wrangler deploy --config workers/clock.json --secrets-file "$file"
           cron=$(jq -r '.triggers.crons[0]' workers/clock.json)
           curl -fsS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/bullrun-daily-clock/schedules" |
             jq -e --arg cron "$cron" '.success and ([.result.schedules[].cron] == [$cron])'
+
+      - name: Verify a real scheduled Worker dispatch without collecting data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          title="clock probe-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          deadline=$(( $(jq '.vars.PROBE.minutes[-1]' workers/clock.json) * 60 + 120 ))
+          while (( $(date +%s) < deadline )); do
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/schedule.yml/runs?event=workflow_dispatch&per_page=20" --method GET) || { sleep 20; continue; }
+            result=$(jq -r --arg title "$title" '.workflow_runs[] | select(.display_title == $title) | [.html_url, (.conclusion // .status)] | @tsv' <<<"$runs" | head -1)
+            if [[ -n "$result" ]]; then
+              echo "$result"
+              if [[ "$result" == *$'\t'success ]]; then exit 0; fi
+            fi
+            sleep 20
+          done
+          echo "::error::No successful clock probe. Check the scheduled Worker logs."
+          exit 1
