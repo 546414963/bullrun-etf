@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 import collect_buybacks
+import cta_model
 
 ROOT = Path(__file__).resolve().parent
 PUBLIC = ROOT / "web/data_semis.js"
@@ -250,6 +251,10 @@ def collect(old, now, get=download, local=None):
     for k in MARKET:
         symbol = "^" + k if k in ("SOX", "NDX") else k
         jobs["price"+k] = (PRICES.format(symbol.replace("^", "%5E")), lambda t, s=symbol: prices(t, s, now))
+    # Reuse NDX and SOX. An unavailable small-cap or S&P feed must not block the chip dashboard.
+    for k, symbol in cta_model.SYMBOLS.items():
+        if k not in MARKET:
+            jobs["price"+k] = (PRICES.format(symbol.replace("^", "%5E")), lambda t, s=symbol: prices(t, s, now))
     for k in TICKERS:
         jobs["eps"+k] = (YAHOO.format(k), estimates)
     for k in CLOUD:
@@ -305,6 +310,13 @@ def collect(old, now, get=download, local=None):
         except ValueError as exc:
             print(exc)
             errors.append("market")
+    quotes = {k: results["price"+k] for k in cta_model.SYMBOLS}
+    if all(quotes.values()):
+        try:
+            data["cta"] = cta_model.build(quotes, now, old.get("cta"))
+        except ValueError as exc:
+            print(exc)
+            errors.append("cta")
     for k in ("market", "eps", "cloud", "gpu", "positions", "credit", "rates"):
         if not data.get(k):
             raise ValueError("missing baseline for " + k)

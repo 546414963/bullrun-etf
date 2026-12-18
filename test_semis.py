@@ -62,6 +62,8 @@ nvidia-b200,2026-12-14,ON_DEMAND,,8.9,27"""
             data = c.collect(old, now, retrieve)
         self.assertEqual(data["market"], old["market"])
         self.assertIn("priceNVDA", data["failed"])
+        self.assertEqual(data["cta"], old["cta"])
+        self.assertIn("priceRUT", data["failed"])
         self.assertEqual(data["gpu"]["2026-12-07"]["B200"][0], 7)
         self.assertEqual(len(data["gpu"]), len(old["gpu"]))
         self.assertEqual(data["eps"], old["eps"])

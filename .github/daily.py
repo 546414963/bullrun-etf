@@ -170,9 +170,11 @@ def restore(source, publishing=False):
             if stamp(name, incoming) < stamp(name, data):
                 raise ValueError(f"Outdated collection: {name}")
             data = incoming
-        # 首次发布回购页时，线上行情可能更新，但旧版快照还没有回购记录。
-        if name == SEMIS and isinstance(data, dict) and not data.get("buybacks") and local.get("buybacks"):
-            data = {**data, "buybacks": local["buybacks"]}
+        # 首次发布新板块时，保留线上更新的行情和本地新板块的初始历史。
+        if name == SEMIS and isinstance(data, dict):
+            for section in ("buybacks", "cta"):
+                if not data.get(section) and local.get(section):
+                    data = {**data, section: local[section]}
         print(name, stamp(name, data))
         save(name, data)
         archives[name] = data

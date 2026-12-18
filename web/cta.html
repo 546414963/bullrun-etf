@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
+<title>CTA 趋势仓位 · CycWatch</title>
+<link rel="stylesheet" href="nav.css">
+<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="semis.css">
+<link rel="stylesheet" href="cta.css">
+<script defer src="echarts.min.js"></script>
+<script defer src="data_semis.js"></script>
+<script defer src="cta.js"></script>
+<script defer src="nav.js?v=5"></script>
+</head>
+<body>
+<main class="wrap">
+<header>
+<h1>CTA 趋势仓位</h1>
+<p>用指数收盘价模拟趋势跟踪策略，观察多空方向与调仓压力。仓位为模型估算，未使用基金实盘数据。</p>
+<div class="data-date">美股收盘 <time id="asof">—</time></div>
+</header>
+<div id="notice" role="status">正在读取指数行情…</div>
+<div id="dashboard" hidden>
+<div id="markets" role="group" aria-label="选择指数"></div>
+<section class="panel overview" aria-label="趋势仓位概览">
+<div id="position" aria-live="polite"></div>
+<div class="trends">
+<div class="head"><h2>多周期趋势</h2><span>绿为多，红为空</span></div>
+<div id="legs"></div>
+<p id="reading"></p>
+</div>
+</section>
+<section class="panel">
+<div class="head"><h2>调仓情景</h2><span>大号数字为净仓位变化，单位为百分点</span></div>
+<div id="paths"></div>
+<div class="whatif">
+<div><label for="shock">自定义涨跌幅</label><button id="reset">重置</button></div>
+<div class="slider"><span>−20%</span><input type="range" min="-20" max="20" value="0" id="shock"><span>+20%</span></div>
+<output id="move" for="shock"></output>
+<div id="projection" aria-live="polite"></div>
+</div>
+<p class="note">±1σ 代表该期限的一倍波动幅度。假设波动率不变、价格每天按相同比例变化。即使指数横盘，旧价格移出均线也会引起调仓。</p>
+</section>
+<section class="panel">
+<div class="head"><h2>净仓位与指数走势</h2>
+<div id="ranges" class="switch" role="group" aria-label="历史区间">
+<button data-range="1">1个月</button><button data-range="3">3个月</button><button data-range="6">6个月</button><button data-range="260">260日</button><button data-range="36">3年</button><button data-range="all">全部</button>
+</div></div>
+<div id="history" role="img" aria-label="模拟净仓位和指数历史走势"></div>
+<div class="head"><span id="span"></span><span>左轴为净仓位，右轴以最新收盘为 100</span></div>
+</section>
+<section class="panel">
+<div class="head"><h2>信号之后，指数怎么走？</h2>
+<div id="horizons" class="switch" role="group" aria-label="观察期限">
+<button data-h="5">未来 5 日</button><button data-h="21">未来 21 日</button>
+</div></div>
+<div id="evidence"></div>
+<p class="note" id="sampleNote"></p>
+</section>
+<details class="panel">
+<summary>模型算法、数据来源与局限</summary>
+<div class="note" id="method"></div>
+<p class="note">本站独立建模。基金使用的合约、参数、杠杆和调仓时间各异，无法从指数价格推断真实持仓、交易金额或未来涨跌。情景只回答给定价格路径下模型会如何变化。</p>
+<p class="note">行情来自 Yahoo Finance 的
+<a href="https://finance.yahoo.com/quote/%5EGSPC/history/">标普 500</a>、
+<a href="https://finance.yahoo.com/quote/%5ENDX/history/">纳斯达克 100</a>、
+<a href="https://finance.yahoo.com/quote/%5ERUT/history/">罗素 2000</a> 和
+<a href="https://finance.yahoo.com/quote/%5ESOX/history/">费城半导体指数</a>。随美股半导体任务更新，仅使用已收盘日线。研究参考
+<a href="https://www.aqr.com/Insights/Research/Journal-Article/Time-Series-Momentum">时间序列动量</a> 与
+<a href="https://www.man.com/insights/deep-dive-trend-following">趋势跟踪策略的差异</a>。</p>
+</details>
+</div>
+</main>
+</body>
+</html>

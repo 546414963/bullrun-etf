@@ -109,16 +109,19 @@ class DailyTest(unittest.TestCase):
         self.assertFalse(daily.belongs(daily.SEMIS, "etf"))
         self.assertFalse(daily.belongs(daily.SEMIS, "cnn"))
 
-    def test_buyback_bootstrap_preserves_newer_published_market(self):
+    def test_section_bootstrap_preserves_newer_published_market(self):
         local = daily.parse(daily.SEMIS, Path("web/data_semis.js").read_text(encoding="utf-8"))
         live = dict(local, checked="2099-01-01T00:00:00+00:00")
         expected = live.pop("buybacks")
+        initial_cta = live.pop("cta")
         with patch.object(daily, "FILES", {daily.SEMIS: "SEMIS"}), \
              patch.object(daily, "published", return_value=live), patch.object(daily, "save"):
             merged = daily.restore("site", publishing=True)[daily.SEMIS]
             self.assertEqual(merged["checked"], live["checked"])
             self.assertEqual(merged["buybacks"], expected)
+            self.assertEqual(merged["cta"], initial_cta)
             live["buybacks"] = {"MU": {"checked": live["checked"]}}
+            live["cta"] = {"date": "2099-01-01"}
             self.assertEqual(daily.restore("site", publishing=True)[daily.SEMIS], live)
 
     def test_first_semis_publication_requires_real_archive_on_verify(self):
