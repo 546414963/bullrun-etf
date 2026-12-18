@@ -10,17 +10,17 @@
 <link rel="stylesheet" href="nav.css">
 <link rel="stylesheet" href="dashboard.css">
 <link rel="stylesheet" href="semis.css">
-<link rel="stylesheet" href="cta.css">
+<link rel="stylesheet" href="cta.css?v=2">
 <script defer src="echarts.min.js"></script>
 <script defer src="data_semis.js"></script>
-<script defer src="cta.js"></script>
+<script defer src="cta.js?v=2"></script>
 <script defer src="nav.js?v=5"></script>
 </head>
 <body>
 <main class="wrap">
 <header>
 <h1>CTA 趋势仓位</h1>
-<p>用指数收盘价模拟趋势跟踪策略，观察多空方向与调仓压力。仓位为模型估算，未使用基金实盘数据。</p>
+<p>用指数收盘价模拟趋势策略，与公开期货持仓对照。模拟仓位不代表 CTA 基金实际持仓。</p>
 <div class="data-date">美股收盘 <time id="asof">—</time></div>
 </header>
 <div id="notice" role="status">正在读取指数行情…</div>
@@ -29,13 +29,35 @@
 <section class="panel overview" aria-label="趋势仓位概览">
 <div id="position" aria-live="polite"></div>
 <div class="trends">
-<div class="head"><h2>多周期趋势</h2><span>绿为多，红为空</span></div>
+<div class="head"><h2>多周期趋势</h2><span>三个周期等权 · 绿色偏多，红色偏空</span></div>
 <div id="legs"></div>
 <p id="reading"></p>
 </div>
 </section>
 <section class="panel">
-<div class="head"><h2>调仓情景</h2><span>大号数字为净仓位变化，单位为百分点</span></div>
+<div class="head"><h2>模型止损与回补</h2><span>按下一交易日收盘价判断</span></div>
+<div id="pressure" class="duo"></div>
+<p class="note">区间汇总当前有效的移动止损线。若趋势提前反转，模型可能先行换向。点位不代表市场挂单。</p>
+</section>
+<section class="panel">
+<div class="head"><h2>杠杆基金持仓</h2><span id="reportDate"></span></div>
+<p id="coverage" class="note" hidden></p>
+<div id="observations">
+<div id="reported"></div>
+<div id="fundHistory">
+<div class="head"><h3>净持仓占未平仓量比例</h3>
+<div id="fundRanges" class="switch" role="group" aria-label="持仓历史区间">
+<button data-years="1">1年</button><button data-years="3">3年</button><button data-years="all">全部</button>
+</div></div>
+<div id="fundChart" role="img" aria-label="CFTC 杠杆基金净持仓占比走势"></div>
+<p id="comparison" class="insight"></p>
+</div>
+<div id="futures"></div>
+<p class="note"><a href="https://publicreporting.cftc.gov/Commitments-of-Traders/TFF-Futures-Only/gpe5-46if">CFTC 期货持仓报告</a>按持仓日列示，发布存在时滞。杠杆基金包含多类机构，无法单独识别 CTA。期货行情来自 Yahoo Finance，换月可能造成跳变。</p>
+</div>
+</section>
+<section class="panel">
+<div class="head"><h2>调仓情景</h2><span>大号数字为模拟净仓位变化的中位数，单位为百分点</span></div>
 <div id="paths"></div>
 <div class="whatif">
 <div><label for="shock">自定义涨跌幅</label><button id="reset">重置</button></div>
@@ -43,7 +65,7 @@
 <output id="move" for="shock"></output>
 <div id="projection" aria-live="polite"></div>
 </div>
-<p class="note">±1σ 代表该期限的一倍波动幅度。假设波动率不变、价格每天按相同比例变化。即使指数横盘，旧价格移出均线也会引起调仓。</p>
+<p class="note" id="pathNote"></p>
 </section>
 <section class="panel">
 <div class="head"><h2>净仓位与指数走势</h2>
@@ -59,7 +81,13 @@
 <button data-h="5">未来 5 日</button><button data-h="21">未来 21 日</button>
 </div></div>
 <div id="evidence"></div>
+<p class="insight" id="stability"></p>
 <p class="note" id="sampleNote"></p>
+</section>
+<section class="panel">
+<div class="head"><h2>行业规模与趋势基金表现</h2><span>跨市场统计 · 不随所选指数变化</span></div>
+<div id="institutions" class="duo"></div>
+<p class="note">管理期货涵盖多种策略，系统化交易也不限于趋势跟踪。行业规模不能直接换算为某个指数的持仓金额。SG Trend 仅作收益参考，未用于拟合模型。</p>
 </section>
 <details class="panel">
 <summary>模型算法、数据来源与局限</summary>

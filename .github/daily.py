@@ -175,10 +175,38 @@ def restore(source, publishing=False):
             for section in ("buybacks", "cta"):
                 if not data.get(section) and local.get(section):
                     data = {**data, section: local[section]}
+            # A newer semiconductor snapshot may still carry the previous model schema.
+            seed, current = local.get("cta", {}), data.get("cta", {})
+            if seed.get("version", 1) > current.get("version", 1):
+                data = {**data, "cta": seed}
+            if publishing and source in ("site", "semis") and seed.get("version") == 2:
+                check_cta(data["cta"])
         print(name, stamp(name, data))
         save(name, data)
         archives[name] = data
     return archives
+
+
+def check_cta(model):
+    """Do not publish a mixed model, incomplete chart or invalid scenario."""
+    days = model["days"]
+    if model["version"] != 2 or days[-1] != model["date"] or days != sorted(set(days)):
+        raise ValueError("Invalid CTA history")
+    for key in ("SPX", "NDX", "RUT", "SOX"):
+        row = model["tickers"][key]
+        if (len(row["exposure"]) != len(days) or len(row["performance"]) != len(days)
+                or row["net"] != row["exposure"][-1] or len(row["signals"]) != 3
+                or not all(-100 <= x <= 100 for x in row["exposure"])):
+            raise ValueError(f"Invalid CTA series for {key}")
+        if key in model["reference"].get("tff", {}) and not row.get("comparison"):
+            raise ValueError(f"Missing CTA comparison for {key}")
+        for horizon in ("5", "21"):
+            block = row["scenarios"][horizon]
+            if (len(block["custom"]) != 41 or len(block["standard"]) != 3
+                    or block["custom"][20] != block["standard"][1]
+                    or any(not (p["low"] <= p["delta"] <= p["high"] and -100 <= p["exposure"] <= 100)
+                           for p in block["standard"] + block["custom"])):
+                raise ValueError(f"Invalid CTA scenario for {key}")
 
 
 def verify():

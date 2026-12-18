@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 import requests
 import collect_buybacks
 import cta_model
+import cta_sources
 
 ROOT = Path(__file__).resolve().parent
 PUBLIC = ROOT / "web/data_semis.js"
@@ -313,8 +314,12 @@ def collect(old, now, get=download, local=None):
     quotes = {k: results["price"+k] for k in cta_model.SYMBOLS}
     if all(quotes.values()):
         try:
-            data["cta"] = cta_model.build(quotes, now, old.get("cta"))
-        except ValueError as exc:
+            prior = old.get("cta", {})
+            model = cta_model.build(quotes, now, prior)
+            model["reference"] = cta_sources.refresh(model, prior.get("reference", {}), now, get, table)
+            errors.extend("cta-"+key for key in model["reference"]["failed"])
+            data["cta"] = model
+        except (ValueError, ArithmeticError) as exc:
             print(exc)
             errors.append("cta")
     for k in ("market", "eps", "cloud", "gpu", "positions", "credit", "rates"):

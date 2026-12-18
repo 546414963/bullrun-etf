@@ -122,7 +122,22 @@ class DailyTest(unittest.TestCase):
             self.assertEqual(merged["cta"], initial_cta)
             live["buybacks"] = {"MU": {"checked": live["checked"]}}
             live["cta"] = {"date": "2099-01-01"}
+            upgraded = daily.restore("site", publishing=True)[daily.SEMIS]
+            self.assertEqual(upgraded["cta"], initial_cta)
+            self.assertEqual(upgraded["buybacks"], live["buybacks"])
+            live["cta"] = dict(initial_cta, checked=live["checked"])
             self.assertEqual(daily.restore("site", publishing=True)[daily.SEMIS], live)
+
+    def test_cta_publication_rejects_truncated_data(self):
+        data = daily.parse(daily.SEMIS, Path("web/data_semis.js").read_text(encoding="utf-8"))
+        model = data["cta"]
+        daily.check_cta(model)
+        model["tickers"]["NDX"]["scenarios"]["5"]["custom"].pop()
+        with self.assertRaisesRegex(ValueError,"scenario"):
+            daily.check_cta(model)
+        model["tickers"]["NDX"]["performance"].pop()
+        with self.assertRaisesRegex(ValueError,"series"):
+            daily.check_cta(model)
 
     def test_first_semis_publication_requires_real_archive_on_verify(self):
         homepage = "<!DOCTYPE html><title>市场周期监控-首页</title>".encode()
