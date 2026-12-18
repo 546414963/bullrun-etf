@@ -16,6 +16,7 @@ import requests
 import collect_buybacks
 import cta_model
 import cta_sources
+from trading_calendar import refresh_nyse, us_sessions
 
 ROOT = Path(__file__).resolve().parent
 PUBLIC = ROOT / "web/data_semis.js"
@@ -96,6 +97,19 @@ def prices(text, symbol, now):
         if day < today and value is not None and number(value) > 0:
             out[day.isoformat()] = value
     return out
+
+
+def trading_prices(series, nyse, through):
+    """价格只取共同上市区间内的真实交易日，禁止用交集悄悄删掉漏采日。"""
+    first = max(min(rows) for rows in series.values())
+    days = us_sessions(first, through, nyse)
+    result = {}
+    for symbol, rows in series.items():
+        missing = set(days) - rows.keys()
+        if missing:
+            raise ValueError(f"{symbol} missing trading dates: {sorted(missing)[:5]}")
+        result[symbol] = {d: rows[d] for d in days}
+    return result
 
 
 def pct(a, b):
@@ -299,9 +313,13 @@ def collect(old, now, get=download, local=None):
         elif not key.startswith("price"):
             name = "rates" if key.startswith("rates") else key
             data[name] = {**data.get(name, {}), **rows}
+    ny_day = now.astimezone(ZoneInfo("America/New_York")).date()
+    through = (ny_day - timedelta(days=1)).isoformat()
+    nyse = refresh_nyse(old.get("nyseCalendar"), ny_day.isoformat(), get)
+    data["nyseCalendar"] = nyse
     if all(results["price"+k] for k in MARKET):
         try:
-            series = {k: results["price"+k] for k in MARKET}
+            series = trading_prices({k: results["price"+k] for k in MARKET}, nyse, through)
             fresh = market(series)
             if fresh["date"] < old.get("market", {}).get("date", ""):
                 raise ValueError("market date regressed")
@@ -315,7 +333,7 @@ def collect(old, now, get=download, local=None):
     if all(quotes.values()):
         try:
             prior = old.get("cta", {})
-            model = cta_model.build(quotes, now, prior)
+            model = cta_model.build(trading_prices(quotes, nyse, through), now, prior)
             model["reference"] = cta_sources.refresh(model, prior.get("reference", {}), now, get, table)
             errors.extend("cta-"+key for key in model["reference"]["failed"])
             data["cta"] = model

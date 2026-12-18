@@ -7,6 +7,69 @@ from pathlib import Path
 from unittest.mock import patch
 
 import daily
+import json
+from cnn_history import prepare_history
+from trading_calendar import china_sessions, refresh_nyse, us_sessions
+
+
+class CalendarTest(unittest.TestCase):
+    def test_us_holidays(self):
+        # 感恩节次日为提前收市，仍应出现在时间轴上。
+        self.assertEqual(us_sessions("2026-11-25", "2026-11-29"), ["2026-11-25", "2026-11-27"])
+        self.assertEqual(us_sessions("2026-04-02", "2026-04-06"), ["2026-04-02", "2026-04-06"])
+        self.assertEqual(us_sessions("2021-12-31", "2022-01-03"), ["2021-12-31", "2022-01-03"])
+        for day in ("2018-12-05", "2022-06-20", "2025-01-09", "2026-07-03"):
+            self.assertEqual(us_sessions(day, day), [])
+        self.assertIn("2026-02-17", us_sessions("2026-02-16", "2026-02-18"))
+
+    def test_nyse_cache_and_fallback(self):
+        days = ["January 1", "January 19", "February 16", "April 3", "May 25",
+                "June 19", "July 3", "September 7", "November 26", "December 25"]
+        page = "<table><tr><th>Holiday</th><th>2026</th></tr>" + "".join(
+            f"<tr><th>{name}</th><td><span>{day}</span><sup>6</sup></td></tr>"
+            for name, day in zip(["Thanksgiving", "Good Friday"] + ["holiday"]*8, days)
+        ) + "</table>"
+        cache = refresh_nyse({}, "2026-11-25", lambda url: page)
+        self.assertEqual(cache["years"]["2026"][-2], "2026-11-26")
+        self.assertIs(refresh_nyse(cache, "2026-11-25", self.fail), cache)
+        self.assertIs(refresh_nyse(cache, "2026-11-26", lambda url: "unavailable"), cache)
+
+    def test_mainland_holidays_and_weekend_makeup_days(self):
+        dates = [f"2026-02-{i:02d}" for i in range(1, 29)]
+        flags = [{"jyrq": d, "jybz": int(not 16 <= int(d[-2:]) <= 23)} for d in dates]
+        got = china_sessions(dates[0], dates[-1], dates, lambda url: json.dumps({"data": flags}))
+        self.assertEqual(got[9:11], ["2026-02-13", "2026-02-24"])
+        self.assertNotIn("2026-02-28", got)
+        self.assertEqual(china_sessions(dates[0], dates[-1], got, lambda url: "{}"), got)
+        with self.assertRaises(ValueError):
+            china_sessions(dates[0], dates[-1], [], lambda url: "{}")
+
+    def test_gaps_are_not_holidays(self):
+        rows = [{"date": d, "value": 10} for d in us_sessions("2026-05-01", "2026-11-27")
+                if d != "2026-11-24"]
+        snapshot = {"history": [{"date": "2026-11-26", "value": 21}], "indicators": {
+            "market_momentum_sp500": {"series": rows},
+            "market_momentum_sp125": {"series": [{"date": "2026-11-25", "value": 99}]}}}
+        prepare_history(snapshot, get=lambda url: "observation_date,SP500\n2026-11-24,135\n2026-11-26,88")
+        self.assertNotIn("2026-11-26", snapshot["tradingDays"])
+        self.assertIn("2026-11-24", snapshot["tradingDays"])
+        self.assertEqual(snapshot["history"][0]["date"], "2026-11-26")
+        av = {r["date"]: r["value"] for r in snapshot["indicators"]["market_momentum_sp125"]["series"]}
+        self.assertEqual(av["2026-11-24"], 11)
+        self.assertEqual(av["2026-11-25"], 99)
+        self.assertNotIn("2026-11-26", av)
+        prepare_history(snapshot, get=self.fail)
+
+    def test_publish_preserves_newest_snapshot_and_verified_repair(self):
+        live = daily.parse(daily.CNN, Path("web/data_fear_greed.js").read_text(encoding="utf-8"))
+        live["updated"] = "2099-01-01T00:00:00+00:00"
+        prices = live["indicators"]["market_momentum_sp500"]
+        prices["series"] = [r for r in prices["series"] if r["date"] != "2026-03-12"]
+        with patch.object(daily, "FILES", {daily.CNN: "CNN_FNG_DATA"}), \
+             patch.object(daily, "published", return_value=live), patch.object(daily, "save"):
+            merged = daily.restore("site", publishing=True)[daily.CNN]
+        self.assertEqual(merged["updated"], "2099-01-01T00:00:00+00:00")
+        self.assertEqual([r["value"] for r in prices["series"] if r["date"] == "2026-03-12"], [6672.62])
 
 
 class DailyTest(unittest.TestCase):

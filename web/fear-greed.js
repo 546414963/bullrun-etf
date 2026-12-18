@@ -1,6 +1,10 @@
 (function(){
   "use strict";
   var data=window.CNN_FNG_DATA||{}, chart, factorCharts=[], historyDates=[], factorHistoryMode="raw", factorHistoryDays=90, factorHistoryGroups=[], factorHistoryIndicators={};
+  var sessions=data.tradingDays&&data.tradingDays.length?new Set(data.tradingDays):null;
+  function tradingRows(rows){
+    return sessions?(rows||[]).filter(function(row){return sessions.has(row.date);}):(rows||[]);
+  }
   var thresholdVisibility={25:true,45:false,55:true,75:false};
   var words={"extreme fear":"极度恐慌",fear:"恐慌",neutral:"中性",greed:"贪婪","extreme greed":"极度贪婪"};
   function valid(v){return v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v));}
@@ -75,7 +79,7 @@
     el.innerHTML=svg;
   }
   function render(){
-    var h=data.headline, rows=data.history||[];
+    var h=data.headline;
     if(!h||!valid(h.score)){document.getElementById("score").textContent="—";document.getElementById("rating").textContent="数据尚未采集";document.getElementById("updated").textContent="将在定时数据采集后显示";document.getElementById("history").innerHTML='<div class="error">CNN 指数数据文件尚未生成，请等待定时采集。</div>';return;}
     var value=Number(h.score);document.getElementById("score").textContent=roundInt(value);document.getElementById("score").style.color=color(value);document.getElementById("rating").textContent=label(h.rating);document.getElementById("rating").style.color=color(value);
     DashboardDates.show(data.asOf);
@@ -105,11 +109,12 @@
       return '<article class="history-factor"><div class="history-factor-head"><b>'+g[0]+'</b></div><div class="history-factor-latest"></div><div class="factor-plot"><div class="history-factor-chart" id="history-factor-chart-'+i+'"></div></div><div class="history-factor-dates" id="history-factor-dates-'+i+'"></div></article>';
     }).join("");
     groups.forEach(function(g,i){
-      var sets=g[1].map(function(key){var rows=(inds[key]||{}).series||[];return {key:key,rows:rows};});
+      var sets=g[1].map(function(key){return {key:key,rows:tradingRows((inds[key]||{}).series)};});
       var byDate={};sets.forEach(function(set){set.rows.forEach(function(p){if(!valid(p.value))return;byDate[p.date]=byDate[p.date]||{};byDate[p.date][set.key]=Number(p.value);});});
-      var dates=datesForRange(Object.keys(byDate).sort(),factorHistoryDays),chartEnd=dates.length?dates[dates.length-1]:null;
+      var available=Object.keys(byDate).sort();
+      var timeline=sessions?historyDates.filter(function(d){return d>=available[0]&&d<=available[available.length-1];}):available;
+      var dates=datesForRange(timeline,factorHistoryDays),chartEnd=dates.length?dates[dates.length-1]:null;
       var percentiles={};if(percentileMode)sets.forEach(function(set){percentiles[set.key]=intervalPercentiles(set.rows,factorHistoryDays,chartEnd);});
-      if(percentileMode)dates=dates.filter(function(date){return sets.some(function(set){return valid(percentiles[set.key][date]);});});
       var host=document.getElementById("history-factor-chart-"+i),range=document.getElementById("history-factor-dates-"+i);
       var latest=sets.map(function(set){
         var value=byDate[chartEnd] && byDate[chartEnd][set.key];
@@ -228,7 +233,7 @@
     return result;
   }
   function renderMomentumSummary(sp,averages){
-    var s1=sp.series||[];
+    var s1=tradingRows(sp.series);
     var badge=document.getElementById("momentum-rating");
     if(valid(sp.score)){document.getElementById("momentum-score").textContent=Number(sp.score).toFixed(1);badge.textContent=label(sp.rating);badge.style.color=color(sp.score);badge.style.background=color(sp.score)+"14";}
     var current=s1[s1.length-1],latest1=current&&current.value;
@@ -259,7 +264,7 @@
     var scores=indexHistory(data.history),prices=indexHistory(sp.series);
     var averages=indexHistory((inds.market_momentum_sp125||{}).series);
     var points=renderMomentumSummary(sp,averages);
-    historyDates=Array.from(new Set([...scores.keys(),...prices.keys(),...averages.keys()])).sort();
+    historyDates=sessions?data.tradingDays:Array.from(new Set([...scores.keys(),...prices.keys(),...averages.keys()])).sort();
     var host=document.getElementById("history");
     if(!historyDates.length){host.textContent="暂无历史数据";return;}
     var layout=historyLayout(host),windowRange=zoomWindow(historyDates,90);

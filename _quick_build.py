@@ -11,17 +11,22 @@ from pathlib import Path
 from datetime import date
 import pandas as pd
 import akshare as ak
+from trading_calendar import china_sessions
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
 START = "2023-01-03"
 
 def trade_dates(s, e):
-    import datetime as dt
+    # 同一个 GitHub 作业的两个 ETF 组合复用同一份沪深日历。
+    cache = os.environ.get("ETF_SESSION_FILE")
+    if cache and Path(cache).is_file():
+        return json.loads(Path(cache).read_text(encoding="utf-8"))
     df = ak.calendar_trade_date_hist_sina()
-    s_d = dt.date.fromisoformat(s); e_d = dt.date.fromisoformat(e)
-    df = df[(df["trade_date"] >= s_d) & (df["trade_date"] <= e_d)]
-    return [str(d)[:10] for d in df["trade_date"]]
+    dates = china_sessions(s, e, [str(d)[:10] for d in df["trade_date"]])
+    if cache:
+        Path(cache).write_text(json.dumps(dates), encoding="utf-8")
+    return dates
 
 def fetch_close_sina(code, start, end):
     """新浪源收盘价"""
@@ -227,13 +232,20 @@ def main():
                     sse_shares.setdefault(row["date"], {})[code] = row["share"]
         print(f"  从旧 JS 恢复 SSE {sum(len(v) for v in sse_shares.values())} 行")
 
-    # 覆盖全部新增日期，同时复查最近 14 个交易日，只请求有缺口的日期。
+    # 按交易日检查整段历史，仅请求上市后确实缺失的份额。
     sse_codes = [c for c in codes if exch_map[c] == "SSE"]
     base = (old_cfg or {}).get("config", {}).get("latest", "")
+    old_series = (old_cfg or {}).get("series", {})
+    if base and dates[-1] < base:
+        raise ValueError("沪深交易日历回退")
+    lost = {r["date"] for r in old_series.get("TOTAL", [])} - set(dates)
+    if lost:
+        raise ValueError(f"沪深交易日历丢失已归档日期 {sorted(lost)[:5]}")
+    first = {code: min((r["date"] for r in old_series.get(code, [])
+                        if r.get("share") is not None or r.get("close") is not None),
+                       default=dates[0]) for code in sse_codes}
     for d in reversed(dates):
-        if d <= base and d < dates[max(0, len(dates) - 14)]:
-            break
-        if all(c in sse_shares.get(d, {}) for c in sse_codes):
+        if all(d < first[c] or c in sse_shares.get(d, {}) for c in sse_codes):
             continue
         d_str = d.replace("-", "")
         try:

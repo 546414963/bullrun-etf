@@ -12,7 +12,11 @@
     {key:"market_volatility_vix_50",name:"VIX 50日均线"},{key:"junk_bond_demand",name:"高收益债利差"},
     {key:"safe_haven_demand",name:"股债表现差（避险需求）"}
   ];
-  function rowsForHistorySpec(spec){return spec.key==="headline"?(data.history||[]):((data.indicators||{})[spec.key]||{}).series||[];}
+  var sessions=data.tradingDays&&data.tradingDays.length?new Set(data.tradingDays):null;
+  function rowsForHistorySpec(spec){
+    var rows=spec.key==="headline"?(data.history||[]):((data.indicators||{})[spec.key]||{}).series||[];
+    return sessions?rows.filter(function(r){return sessions.has(r.date);}):rows;
+  }
   function historyValueText(value){return valid(value)?Number(value).toLocaleString("zh-CN",{maximumFractionDigits:4}):"—";}
   function historySeriesStats(rows){
     var validRows=(rows||[]).filter(function(p){return p&&p.date&&valid(p.value);});if(!validRows.length)return null;

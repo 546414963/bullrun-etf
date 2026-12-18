@@ -10,6 +10,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from cnn_history import prepare_history
+
 BJT = timezone(timedelta(hours=8))
 FILES = {
     "data_etf_official": "ETF_OFFICIAL_CONFIG",
@@ -170,6 +173,9 @@ def restore(source, publishing=False):
             if stamp(name, incoming) < stamp(name, data):
                 raise ValueError(f"Outdated collection: {name}")
             data = incoming
+        if name == CNN and isinstance(data, dict):
+            # 静态发布也必须对最新云端存档应用交易日历，不回退快照或发起采集。
+            prepare_history(data, seed=local)
         # 首次发布新板块时，保留线上更新的行情和本地新板块的初始历史。
         if name == SEMIS and isinstance(data, dict):
             for section in ("buybacks", "cta"):
@@ -267,6 +273,7 @@ def prepare(source):
 
 def validate(source):
     day = os.environ["DAILY_TARGET"]
+    etf_dates = None
     for name in FILES:
         if not belongs(name, source):
             continue
@@ -277,7 +284,13 @@ def validate(source):
         if source == "etf":
             base = os.environ["BASE_" + name]
             for code in data["config"]["codes"]:
-                for row in data["series"][code]:
+                rows = data["series"][code]
+                dates = [r["date"] for r in rows]
+                if etf_dates is None:
+                    etf_dates = dates
+                if dates != etf_dates or dates != sorted(set(dates)):
+                    raise ValueError(f"{name}: {code} inconsistent mainland trading calendar")
+                for row in rows:
                     if row["date"] > base or row["date"] == latest:
                         for field in ("share", "close"):
                             if row.get(field) is None:
@@ -286,6 +299,17 @@ def validate(source):
                 raise ValueError(f"{name}: incomplete trading day {data['series']['TOTAL'][-1]['date']}")
             data["config"]["checkedFor"] = day
             save(name, data)
+        if source == "cnn":
+            series = {"headline": data["history"]}
+            series.update({k: v["series"] for k, v in data["indicators"].items()})
+            for key, rows in series.items():
+                present = {r["date"] for r in rows if r.get("value") is not None}
+                if not present:
+                    raise ValueError(f"CNN empty series: {key}")
+                start, end = min(present), max(present)
+                missing = [d for d in data["tradingDays"] if start < d < end and d not in present]
+                if missing:
+                    print(f"::warning::CNN {key}: {len(missing)} missing sessions, latest {missing[-5:]}")
         print(f"{name} checked for {day}, latest={latest}")
 
 

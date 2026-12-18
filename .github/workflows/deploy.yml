@@ -44,6 +44,7 @@ jobs:
         if: steps.daily.outputs.run == 'true'
         run: |
           set -o pipefail   # 采集失败必须让本步骤失败，否则会拿旧数据继续部署
+          export ETF_SESSION_FILE="$RUNNER_TEMP/etf-sessions-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json"
           echo "========================================"
           echo "  COLLECTOR START: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           echo "========================================"

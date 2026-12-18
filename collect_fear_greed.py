@@ -7,8 +7,11 @@ import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import requests
+from cnn_history import prepare_history
+from trading_calendar import download, refresh_nyse
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "web" / "data_fear_greed.js"
@@ -113,7 +116,7 @@ def main():
         # sometimes replaced the latest raw point with today's normalized score.
         # Keep those historical raw values, then let CNN's raw `data` win.
         old = {
-            row["date"]: {"date": row["date"], "value": row["value"]}
+            row["date"]: {k: row[k] for k in ("date", "value", "source") if k in row}
             for row in previous.get("series", []) + previous.get("history", [])
             if row.get("date") and row["date"] >= HISTORY_START and isinstance(row.get("value"), (int, float))
         }
@@ -141,8 +144,15 @@ def main():
         "history": [history[d] for d in sorted(history)],
         "indicators": indicators,
     })
-    OUT.write_text("window.CNN_FNG_DATA = " + json.dumps(archive, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
+    today = datetime.now(ZoneInfo("America/New_York")).date().isoformat()
+    archive["nyseCalendar"] = refresh_nyse(archive.get("nyseCalendar"), today)
+    prepare_history(archive, get=download)
+    write_archive(archive)
     print(f"CNN Fear & Greed saved: {len(archive['history'])} days, as of {as_of}")
+
+
+def write_archive(archive):
+    OUT.write_text("window.CNN_FNG_DATA = " + json.dumps(archive, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + ";\n", encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -8,6 +8,15 @@ import collect_semis as c
 
 
 class SemisTests(unittest.TestCase):
+    def test_shared_price_calendar_excludes_holidays_and_rejects_missing_sessions(self):
+        rows = {"2026-11-25": 100, "2026-11-26": 80, "2026-11-27": 110}
+        out = c.trading_prices({"SPX": rows}, {}, "2026-11-29")
+        self.assertEqual(list(out["SPX"]), ["2026-11-25", "2026-11-27"])
+        with self.assertRaisesRegex(ValueError, "2026-11-27"):
+            c.trading_prices({"SPX": rows, "NDX": {"2026-11-25": 1}}, {}, "2026-11-29")
+        with self.assertRaisesRegex(ValueError, "2026-11-30"):
+            c.trading_prices({"SPX": rows}, {}, "2026-11-30")
+
     def test_no_partial_week_or_thin_quotes(self):
         rows = """gpu_slug,date,billing_type,reservation_months,provider_median_price,provider_count
 nvidia-b200,2026-12-07,ON_DEMAND,,8.5,29
