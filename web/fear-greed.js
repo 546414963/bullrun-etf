@@ -1,6 +1,6 @@
 (function(){
   "use strict";
-  var data=window.CNN_FNG_DATA||{}, chart, momentumChart, factorCharts=[], historyDates=[], momentumDates=[], factorHistoryMode="raw", factorHistoryDays=90, factorHistoryGroups=[], factorHistoryIndicators={};
+  var data=window.CNN_FNG_DATA||{}, chart, factorCharts=[], historyDates=[], factorHistoryMode="raw", factorHistoryDays=90, factorHistoryGroups=[], factorHistoryIndicators={};
   var thresholdVisibility={25:true,45:false,55:true,75:false};
   var words={"extreme fear":"极度恐慌",fear:"恐慌",neutral:"中性",greed:"贪婪","extreme greed":"极度贪婪"};
   function valid(v){return v!==null&&v!==undefined&&v!==""&&Number.isFinite(Number(v));}
@@ -81,10 +81,9 @@
     DashboardDates.show(data.asOf);
     var dt=h.timestamp?new Date(h.timestamp):null, fetched=data.updated?new Date(data.updated):null, age=fetched&&!isNaN(fetched)?Math.max(0,Date.now()-fetched.getTime()):null, stale=age!==null&&age>96*3600000;document.getElementById("updated").textContent=(dt&&!isNaN(dt)?"CNN 更新 "+dt.toLocaleString("zh-CN",{timeZone:"America/New_York"})+" ET":"")+(fetched&&!isNaN(fetched)?" · 本站采集 "+fetched.toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"})+(stale?"（数据可能过期）":""):" · 缺少本站采集时间");document.getElementById("updated").classList.toggle("stale",stale);
     initGauge(value);
-    renderMomentum(90);
+    renderLinkedHistory();
     var comps=[["前一收盘",h.previous_close],["一周前",h.previous_1_week],["一月前",h.previous_1_month],["一年前",h.previous_1_year]];
     document.getElementById("comparisons").innerHTML=comps.map(function(x){var n=valid(x[1])?Number(x[1]):NaN,score=Number.isFinite(n)?roundInt(n):null,zone=Number.isFinite(n)?rating(n):"数据缺失";return '<div class="compare"><span class="compare-title">'+x[0]+'</span><b>'+(score===null?"—":score)+'</b><span class="sentiment-chip" style="--sentiment-color:'+(score===null?"#8993a1":color(n))+'">'+(score===null?"":'<i></i>')+zone+'</span></div>';}).join("");
-    renderChart(90);
     var inds=data.indicators||{},groups=[
       ["股价强度","stock_price_strength"],["市场宽度","stock_price_breadth"],
       ["看跌/看涨期权","put_call_options"],["市场波动率","market_volatility_vix"],
@@ -156,55 +155,84 @@
     while(first<dates.length&&dates[first]<cutoff)first++;
     return {start:Math.max(0,Math.min(100,first*100/Math.max(1,dates.length-1))),end:100};
   }
-  function historyLayout(host,top){
-    var compact=host.clientWidth<560,left=compact?38:58,right=compact?12:120;
+  function historyLayout(host){
+    var compact=host.clientWidth<560,stackLegend=host.clientWidth<250;
+    var left=compact?42:58,right=compact?12:120;
+    var top=18,gap=compact?(stackLegend?123:100):78,bottom=90;
+    var height=Math.floor((host.clientHeight-top-bottom-gap)/2);
+    var divider=top+height+(compact?57:34);
     host.parentElement.style.setProperty("--plot-left",left+"px");
     host.parentElement.style.setProperty("--plot-right",right+"px");
-    return {grid:{left:left,right:right,top:top,bottom:90},slider:{left:left,right:right}};
+    return {
+      compact:compact,
+      tooltip:compact?{
+        position:[0,top+height+3],padding:[4,3],textStyle:{fontSize:11},
+        extraCssText:"width:100%;box-sizing:border-box;text-align:center;line-height:17px;"
+      }:{position:null,padding:10,textStyle:{fontSize:12},extraCssText:""},
+      grid:[{left:left,right:right,top:top,height:height},{left:left,right:right,top:top+height+gap,height:height}],
+      title:{text:"市场动能",left:0,top:divider,padding:0,textStyle:{fontSize:14,color:"#192a43"}},
+      legend:{data:["S&P 500","125 日移动均线"],top:divider+(stackLegend?23:0),padding:0,
+        right:stackLegend?"auto":0,left:stackLegend?0:"auto",textStyle:{color:"#5b6675",fontSize:11},itemWidth:9,itemHeight:9},
+      slider:{left:left,right:right}
+    };
   }
-  function dateSlider(windowRange,layout,id){
-    return {id:id,type:"slider",xAxisIndex:0,left:layout.slider.left,right:layout.slider.right,start:windowRange.start,end:windowRange.end,height:26,bottom:22,filterMode:"filter",backgroundColor:"rgba(234,239,245,.8)",dataBackground:{lineStyle:{color:"#b8c7d6",width:.7},areaStyle:{color:"rgba(157,177,198,.14)"}},selectedDataBackground:{lineStyle:{color:"#397aa8",width:1},areaStyle:{color:"rgba(57,122,168,.22)"}},fillerColor:"rgba(57,122,168,.18)",borderColor:"#cbd5df",handleSize:18,handleStyle:{color:"#fff",borderColor:"#397aa8",borderWidth:2,shadowBlur:2,shadowColor:"rgba(32,58,78,.2)"},moveHandleSize:9,showDetail:false,showDataShadow:"auto",};
+  function dateSlider(windowRange,layout){
+    return {id:"history-slider",type:"slider",xAxisIndex:[0,1],left:layout.slider.left,right:layout.slider.right,start:windowRange.start,end:windowRange.end,height:26,bottom:22,filterMode:"filter",backgroundColor:"rgba(234,239,245,.8)",dataBackground:{lineStyle:{color:"#b8c7d6",width:.7},areaStyle:{color:"rgba(157,177,198,.14)"}},selectedDataBackground:{lineStyle:{color:"#397aa8",width:1},areaStyle:{color:"rgba(57,122,168,.22)"}},fillerColor:"rgba(57,122,168,.18)",borderColor:"#cbd5df",handleSize:18,handleStyle:{color:"#fff",borderColor:"#397aa8",borderWidth:2,shadowBlur:2,shadowColor:"rgba(32,58,78,.2)"},moveHandleSize:9,showDetail:false,showDataShadow:"auto",};
   }
   function historyDateAxis(layout){
-    var narrow=layout.grid.right<90;
+    var narrow=layout.compact;
     return {color:"#8993a1",fontSize:10,hideOverlap:true,margin:8,align:narrow?"right":"center",formatter:function(date){
       return narrow?date.slice(2):date;
     }};
   }
   function thresholdLabel(layout){
-    var narrow=layout.grid.right<90;
+    var narrow=layout.compact;
     return {show:true,position:narrow?"insideEndTop":"end",fontSize:narrow?10:12,fontWeight:700,distance:narrow?2:7,backgroundColor:"rgba(255,255,255,.86)",padding:[1,2]};
   }
-  function resizeHistoryChart(instance,host,top,insideId,sliderId){
-    if(!instance)return;
-    instance.resize();
-    var layout=historyLayout(host,top);
-    if(instance===chart)instance.setOption({series:[{id:"fng-main",markLine:{label:thresholdLabel(layout)}}]});
-    instance.setOption({grid:layout.grid,xAxis:{axisLabel:historyDateAxis(layout)},dataZoom:[{id:insideId},{id:sliderId,left:layout.slider.left,right:layout.slider.right}]});
+  function resizeHistoryChart(){
+    if(!chart)return;
+    chart.resize();
+    var layout=historyLayout(chart.getDom());
+    chart.setOption({
+      grid:layout.grid,title:layout.title,legend:layout.legend,tooltip:layout.tooltip,
+      xAxis:[{axisLabel:historyDateAxis(layout)},{axisLabel:historyDateAxis(layout)}],
+      series:[{id:"fng-main",markLine:{label:thresholdLabel(layout)}}],
+      dataZoom:[{id:"history-inside"},{id:"history-slider",left:layout.slider.left,right:layout.slider.right}]
+    });
   }
-  function syncRangeButtons(instance,dates,elementId){
-    if(!instance||!dates.length)return;
-    var zooms=instance.getOption().dataZoom||[],zoom=zooms.filter(function(item){return item.type==="slider";})[0]||zooms[0];
+  function syncRangeButtons(){
+    var dates=historyDates;
+    if(!chart||!dates.length)return;
+    var zooms=chart.getOption().dataZoom||[],zoom=zooms.filter(function(item){return item.type==="slider";})[0]||zooms[0];
     if(!zoom)return;
     var last=dates.length-1,start=valid(zoom.startValue)?Number(zoom.startValue):Number(zoom.start||0)*last/100,end=valid(zoom.endValue)?Number(zoom.endValue):Number(zoom.end===undefined?100:zoom.end)*last/100;
     start=Math.max(0,Math.min(last,Math.round(start)));end=Math.max(start,Math.min(last,Math.round(end)));
-    var labels=document.getElementById(elementId+"-dates");
+    var labels=document.getElementById("ranges-dates");
     if(!labels.children.length)labels.append(document.createElement("time"),document.createElement("time"));
     labels.firstElementChild.textContent=dates[start];
     labels.lastElementChild.textContent=dates[end];
-    document.getElementById(elementId).querySelectorAll("button[data-days]").forEach(function(button){
+    document.getElementById("ranges").querySelectorAll("button[data-days]").forEach(function(button){
       var days=Number(button.dataset.days);
       var expected=Math.round(zoomWindow(dates,days).start*last/100);
-      button.classList.toggle("active",end===last && start===expected && (start>0 || !days));
+      var active=end===last && start===expected && (start>0 || !days);
+      button.classList.toggle("active",active);
+      button.setAttribute("aria-pressed",String(active));
     });
   }
-  function renderMomentum(days){
-    if(days===undefined)days=90;
-    var inds=data.indicators||{},sp=inds.market_momentum_sp500||{},ma=inds.market_momentum_sp125||{},s1=sp.series||[],s2=ma.series||[];
+  // 两个来源的日期可能不同，缺值保留空位，避免用相邻交易日的数据对齐。
+  function indexHistory(rows){
+    var result=new Map();
+    (rows||[]).forEach(function(row){
+      if(row&&row.date&&valid(row.value))result.set(row.date,row);
+    });
+    return result;
+  }
+  function renderMomentumSummary(sp,averages){
+    var s1=sp.series||[];
     var badge=document.getElementById("momentum-rating");
     if(valid(sp.score)){document.getElementById("momentum-score").textContent=Number(sp.score).toFixed(1);badge.textContent=label(sp.rating);badge.style.color=color(sp.score);badge.style.background=color(sp.score)+"14";}
     var current=s1[s1.length-1],latest1=current&&current.value;
-    var average=current && s2.find(function(p){return p.date===current.date;});
+    var average=current && averages.get(current.date);
     var latest2=average && average.value;
     document.getElementById("sp500-value").textContent=valid(latest1)?Math.round(latest1).toLocaleString("en-US"):"—";
     document.getElementById("sp125-value").textContent=valid(latest2)?Math.round(latest2).toLocaleString("en-US"):"—";
@@ -218,47 +246,90 @@
     document.getElementById("sp500-peak").textContent=peak?"高点 "+Math.round(peak.value).toLocaleString("en-US")+" · "+peak.date:"高点：—";
     var updated=data.updated?new Date(data.updated):null;
     document.getElementById("momentum-updated").textContent="数据更新时间："+(updated&&!isNaN(updated)?updated.toLocaleString("zh-CN",{timeZone:"Asia/Shanghai"}):"—");
-    var byDate={};s1.forEach(function(p){byDate[p.date]=byDate[p.date]||{};byDate[p.date].sp=p.value;});s2.forEach(function(p){byDate[p.date]=byDate[p.date]||{};byDate[p.date].ma=p.value;});
-    var dates=Object.keys(byDate).filter(function(d){return valid(byDate[d].sp)||valid(byDate[d].ma);}).sort(),windowRange=zoomWindow(dates,days);momentumDates=dates;
-    var host=document.getElementById("momentum-chart");
-    if(!dates.length){host.className="momentum-empty";host.textContent="价格历史将在下一次 CNN 数据采集后显示。";return;}
-    host.className="momentum-chart";
-    if(!momentumChart)momentumChart=echarts.init(host);
-    var layout=historyLayout(host,36);
-    momentumChart.setOption({color:["#1677b8","#e87524"],tooltip:{trigger:"axis",confine:true,transitionDuration:0,textStyle:{fontSize:11},extraCssText:"max-width:95%;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box;",formatter:function(items){var html=items[0].axisValue;items.forEach(function(it){if(valid(it.data))html+="<br>"+it.marker+it.seriesName+"：<b>"+Math.round(it.data).toLocaleString("en-US")+"</b>";});return html;}},legend:{top:0,right:8,textStyle:{color:"#5b6675",fontSize:11},itemWidth:9,itemHeight:9},grid:layout.grid,xAxis:{type:"category",boundaryGap:false,data:dates,axisLabel:historyDateAxis(layout),axisLine:{lineStyle:{color:"#d8dee7"}},splitLine:{show:true,lineStyle:{color:"#edf0f4"}}},yAxis:{type:"value",scale:true,splitNumber:4,axisLabel:{color:"#8993a1",fontSize:10,formatter:function(v){return Number(v).toLocaleString("en-US");}},splitLine:{lineStyle:{color:"#eef1f5",type:"solid"}}},dataZoom:[{id:"momentum-inside",type:"inside",xAxisIndex:0,start:windowRange.start,end:windowRange.end,filterMode:"filter",zoomOnMouseWheel:true,moveOnMouseMove:true,preventDefaultMouseMove:false,moveOnMouseWheel:false},dateSlider(windowRange,layout,"momentum-slider")],series:[{name:"S&P 500",type:"line",data:dates.map(function(d){return valid(byDate[d].sp)?byDate[d].sp:null;}),showSymbol:false,smooth:false,lineStyle:{width:2.2},connectNulls:false,markPoint:{symbol:"circle",symbolSize:10,label:{show:true,fontSize:10,color:"#344054",backgroundColor:"rgba(255,255,255,.9)",padding:[3,5],borderRadius:4},data:(function(){var points=[];if(peak&&dates.indexOf(peak.date)>=0)points.push({name:"近一年高点",coord:[peak.date,peak.value],itemStyle:{color:"#e87524"},label:{formatter:"近一年高点",position:"top"}});if(current&&dates.indexOf(current.date)>=0&&(!peak||current.date!==peak.date))points.push({name:"当前",coord:[current.date,current.value],itemStyle:{color:"#1677b8"},label:{show:false}});return points;})()}},{name:"125 日移动均线",type:"line",data:dates.map(function(d){return valid(byDate[d].ma)?byDate[d].ma:null;}),showSymbol:false,smooth:false,lineStyle:{width:2.2},connectNulls:false}]},true);
-    syncRangeButtons(momentumChart,momentumDates,"momentum-ranges");
-    if(!momentumChart.__rangeSyncBound){momentumChart.on("datazoom",function(){syncRangeButtons(momentumChart,momentumDates,"momentum-ranges");});momentumChart.__rangeSyncBound=true;}
+    var points=[];
+    if(peak)points.push({name:"近一年高点",coord:[peak.date,peak.value],itemStyle:{color:"#e87524"},label:{formatter:"近一年高点",position:"top"}});
+    if(current&&valid(current.value)&&(!peak||current.date!==peak.date))points.push({name:"当前",coord:[current.date,current.value],itemStyle:{color:"#1677b8"},label:{show:false}});
+    return points;
   }
-  function renderChart(days,preserveZoom){
-    var rows=data.history||[];if(!rows.length)return;
-    if(days===undefined)days=90;
-    var dates=rows.map(function(r){return r.date;}),byDate={};rows.forEach(function(r){byDate[r.date]=r;});historyDates=dates;
-    var windowRange=zoomWindow(dates,days);
-    if(preserveZoom&&chart){var zooms=chart.getOption().dataZoom||[],old=zooms.filter(function(item){return item.type==="slider";})[0]||zooms[0];if(old){if(valid(old.start))windowRange.start=Number(old.start);if(valid(old.end))windowRange.end=Number(old.end);if(valid(old.startValue))windowRange.startValue=old.startValue;if(valid(old.endValue))windowRange.endValue=old.endValue;}}
-    if(!chart)chart=echarts.init(document.getElementById("history"));
-    var layout=historyLayout(document.getElementById("history"),24);
-    var zoomConfig={id:"fng-inside",type:"inside",xAxisIndex:0,start:windowRange.start,end:windowRange.end,filterMode:"filter",zoomOnMouseWheel:true,moveOnMouseMove:true,preventDefaultMouseMove:false,moveOnMouseWheel:false};if(valid(windowRange.startValue))zoomConfig.startValue=windowRange.startValue;if(valid(windowRange.endValue))zoomConfig.endValue=windowRange.endValue;
-    var sliderConfig=dateSlider(windowRange,layout,"fng-slider");if(valid(windowRange.startValue))sliderConfig.startValue=windowRange.startValue;if(valid(windowRange.endValue))sliderConfig.endValue=windowRange.endValue;
-    chart.setOption({tooltip:{trigger:"axis",confine:true,transitionDuration:0,textStyle:{fontSize:11},extraCssText:"max-width:95%;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box;",formatter:function(params){var x=params[0],r=byDate[x.axisValue];return r?r.date+"<br>指数：<b>"+roundInt(Number(r.value))+"</b>（"+label(r.rating)+"）":"";}},grid:layout.grid,xAxis:{type:"category",boundaryGap:false,data:dates,axisLabel:historyDateAxis(layout)},yAxis:{type:"value",min:0,max:100,splitNumber:4,axisLabel:{color:"#8993a1"},splitLine:{lineStyle:{color:"#edf0f4"}}},dataZoom:[zoomConfig,sliderConfig],series:[{id:"fng-main",type:"line",name:"Fear & Greed",data:rows.map(function(r){return r.value;}),smooth:.25,symbol:"none",lineStyle:{width:2,color:"#5b708b"},areaStyle:{color:"rgba(120,145,174,.12)"},markLine:{silent:true,symbol:"none",label:thresholdLabel(layout),data:thresholdMarkLines()}}]},true);
+  function dateSeries(rows){
+    return historyDates.map(function(date){return rows.has(date)?rows.get(date).value:null;});
+  }
+  function renderLinkedHistory(){
+    var inds=data.indicators||{},sp=inds.market_momentum_sp500||{};
+    var scores=indexHistory(data.history),prices=indexHistory(sp.series);
+    var averages=indexHistory((inds.market_momentum_sp125||{}).series);
+    var points=renderMomentumSummary(sp,averages);
+    historyDates=Array.from(new Set([...scores.keys(),...prices.keys(),...averages.keys()])).sort();
+    var host=document.getElementById("history");
+    if(!historyDates.length){host.textContent="暂无历史数据";return;}
+    var layout=historyLayout(host),windowRange=zoomWindow(historyDates,90);
+    function tooltip(items){
+      if(!items.length)return "";
+      var date=items[0].axisValue,r=scores.get(date);
+      function price(rows){
+        return rows.has(date)?Math.round(rows.get(date).value).toLocaleString("en-US"):"—";
+      }
+      var compact=host.clientWidth<560,separator=compact?"　":"<br>";
+      var score=r?"<b>"+roundInt(Number(r.value))+"</b>（"+label(r.rating)+"）":"—";
+      return "<b>"+date+"</b>"+separator+(compact?"恐贪 ":"恐贪指数　")+score+
+        "<br>S&P 500 <b style='color:#1677b8'>"+price(prices)+"</b>"+separator+
+        "125 日均线 <b style='color:#b95510'>"+price(averages)+"</b>";
+    }
+    chart=echarts.init(host);
+    chart.setOption({
+      color:["#5b708b","#1677b8","#e87524"],grid:layout.grid,title:layout.title,legend:layout.legend,
+      axisPointer:{link:[{xAxisIndex:[0,1]}]},
+      tooltip:Object.assign(layout.tooltip,{trigger:"axis",confine:true,transitionDuration:0,hideDelay:0,
+        axisPointer:{type:"line",snap:true,animation:false,lineStyle:{color:"#db5852",type:"dashed",width:1.5}},
+        formatter:tooltip}),
+      xAxis:[0,1].map(function(i){
+        return {type:"category",gridIndex:i,boundaryGap:false,data:historyDates,axisLabel:historyDateAxis(layout),
+          axisLine:{lineStyle:{color:"#d8dee7"}},splitLine:{show:i===1,lineStyle:{color:"#edf0f4"}}};
+      }),
+      yAxis:[
+        {type:"value",gridIndex:0,min:0,max:100,splitNumber:4,axisLabel:{color:"#8993a1"},splitLine:{lineStyle:{color:"#edf0f4"}}},
+        {type:"value",gridIndex:1,scale:true,splitNumber:4,axisLabel:{color:"#8993a1",fontSize:10,formatter:function(v){return Number(v).toLocaleString("en-US");}},splitLine:{lineStyle:{color:"#eef1f5"}}}
+      ],
+      dataZoom:[{id:"history-inside",type:"inside",xAxisIndex:[0,1],start:windowRange.start,end:windowRange.end,
+        filterMode:"filter",zoomOnMouseWheel:true,moveOnMouseMove:true,preventDefaultMouseMove:false,moveOnMouseWheel:false},
+        dateSlider(windowRange,layout)],
+      series:[
+        {id:"fng-main",type:"line",name:"恐贪指数",data:dateSeries(scores),smooth:.25,showSymbol:false,
+          lineStyle:{width:2,color:"#5b708b"},areaStyle:{color:"rgba(120,145,174,.12)"},
+          markLine:{silent:true,symbol:"none",label:thresholdLabel(layout),data:thresholdMarkLines()}},
+        {name:"S&P 500",type:"line",xAxisIndex:1,yAxisIndex:1,data:dateSeries(prices),showSymbol:false,lineStyle:{width:2.2},
+          markPoint:{symbol:"circle",symbolSize:10,label:{show:true,fontSize:10,color:"#344054",backgroundColor:"rgba(255,255,255,.9)",padding:[3,5],borderRadius:4},data:points}},
+        {name:"125 日移动均线",type:"line",xAxisIndex:1,yAxisIndex:1,data:dateSeries(averages),showSymbol:false,lineStyle:{width:2.2}}
+      ]
+    });
     updateThresholdButtons();
-    syncRangeButtons(chart,historyDates,"ranges");
-    if(!chart.__rangeSyncBound){chart.on("datazoom",function(){syncRangeButtons(chart,historyDates,"ranges");});chart.__rangeSyncBound=true;}
+    syncRangeButtons();
+    chart.on("datazoom",syncRangeButtons);
   }
-  document.getElementById("ranges").addEventListener("click",function(e){var b=e.target.closest("button[data-days]");if(!b)return;this.querySelectorAll("button").forEach(function(x){x.classList.toggle("active",x===b);});renderChart(Number(b.dataset.days));});
-  document.getElementById("momentum-ranges").addEventListener("click",function(e){var b=e.target.closest("button[data-days]");if(!b)return;this.querySelectorAll("button").forEach(function(x){x.classList.toggle("active",x===b);});renderMomentum(Number(b.dataset.days));});
-  document.getElementById("thresholds").addEventListener("click",function(e){var b=e.target.closest("button[data-threshold]");if(!b)return;var value=Number(b.dataset.threshold);thresholdVisibility[value]=!thresholdVisibility[value];updateThresholdButtons();renderChart(90,true);});
+  document.getElementById("ranges").addEventListener("click",function(e){
+    var b=e.target.closest("button[data-days]");
+    if(!b||!chart)return;
+    var range=zoomWindow(historyDates,Number(b.dataset.days));
+    chart.dispatchAction({type:"dataZoom",start:range.start,end:range.end});
+  });
+  document.getElementById("thresholds").addEventListener("click",function(e){
+    var b=e.target.closest("button[data-threshold]");
+    if(!b||!chart)return;
+    var value=Number(b.dataset.threshold);
+    thresholdVisibility[value]=!thresholdVisibility[value];
+    updateThresholdButtons();
+    chart.setOption({series:[{id:"fng-main",markLine:{data:thresholdMarkLines()}}]});
+  });
   document.getElementById("factor-history-mode").addEventListener("click",function(e){var b=e.target.closest("button[data-mode]");if(!b||factorHistoryMode===b.dataset.mode)return;factorHistoryMode=b.dataset.mode;this.querySelectorAll("button[data-mode]").forEach(function(x){var active=x===b;x.classList.toggle("active",active);x.setAttribute("aria-pressed",String(active));});renderIndicatorHistory(factorHistoryGroups,factorHistoryIndicators);});
   document.getElementById("factor-history-ranges").addEventListener("click",function(e){var b=e.target.closest("button[data-days]");if(!b)return;factorHistoryDays=Number(b.dataset.days);this.querySelectorAll("button[data-days]").forEach(function(x){x.classList.toggle("active",x===b);});renderIndicatorHistory(factorHistoryGroups,factorHistoryIndicators);});
   function resizeCharts(){
-    resizeHistoryChart(chart,document.getElementById("history"),24,"fng-inside","fng-slider");
-    resizeHistoryChart(momentumChart,document.getElementById("momentum-chart"),36,"momentum-inside","momentum-slider");
+    resizeHistoryChart();
     factorCharts.forEach(function(c){if(c&&!c.isDisposed())c.resize();});
   }
   render();
   if(window.ResizeObserver){
     var observer=new ResizeObserver(resizeCharts);
     observer.observe(document.getElementById("history"));
-    observer.observe(document.getElementById("momentum-chart"));
     observer.observe(document.getElementById("history-factors"));
   }else{
     window.addEventListener("resize",resizeCharts);

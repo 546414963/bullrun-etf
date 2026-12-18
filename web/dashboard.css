@@ -71,7 +71,7 @@ button:focus-visible,a:focus-visible{outline:2px solid #3075b7;outline-offset:2p
 @media(min-width:861px) and (max-width:950px){
   .fear-greed .hero{grid-template-columns:minmax(0,1fr);gap:12px}
 }
-#history canvas,#momentum-chart canvas{touch-action:pan-y}
+#history canvas{touch-action:pan-y}
 @media(max-width:700px){
   .wrap>header:has(.data-date){display:block}
   .data-date{margin-top:10px;padding:7px 11px;font-size:12px;gap:8px;border-radius:9px}
