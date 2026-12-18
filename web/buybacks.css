@@ -1,0 +1,116 @@
+#issuers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;scroll-margin-top:12px}
+#issuers button{background:white;border:1px solid #dce5ef;padding:13px 16px;border-radius:11px;display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 6px}
+#issuers button:hover{border-color:#799cec}
+#issuers strong{font-size:15px}
+#issuers span{font-size:12px;color:#60748f;letter-spacing:.02em}
+#issuers button[aria-pressed=true]{background:#1c3876;border-color:#1c3876;color:white}
+#issuers [aria-pressed=true] span{color:#d0ddff}
+button:disabled{opacity:.5;cursor:default}
+.trend{display:flex;flex-direction:column}
+#figures{display:grid;grid-template-columns:1.3fr 1fr 1fr;margin:22px 0;gap:12px}
+#figures div+div{border-left:1px solid var(--line);padding-left:20%}
+#figures span{display:block;color:var(--muted);font-size:13px}
+#figures strong{display:block;font-size:clamp(22px,2vw,30px);letter-spacing:-.02em}
+#figures div:first-child strong{color:#254fbd}
+.chartHead{margin-bottom:6px}
+#legends,.key,#range{display:flex;align-items:center}
+#legends{gap:15px}
+.key{gap:6px;color:#36527b}
+.key:before{content:"";width:10px;height:10px;border-radius:3px;background:#416ede;box-sizing:border-box}
+#tax:before{background:#8da7bd}
+#tax[aria-pressed=false]{color:#697c92}
+#tax[aria-pressed=false]:before{background:white;border:1.5px solid #8da7bd}
+#range{gap:4px}
+#range button{padding:4px 8px;border-radius:6px}
+#range button:hover,#range button[aria-pressed=true]{color:#2452bc;background:#ecf3ff}
+#chart{height:245px;min-width:0;overflow:hidden}
+#chartNote{padding-top:10px;border-top:1px solid #edf1f6;margin-top:auto}
+.plan p,.methods p{font-size:13px;line-height:1.75;color:#506481}
+#highlight{padding:15px 17px 16px;background:linear-gradient(117deg,#edf4ff,#f4f8ff);border-radius:11px;margin-top:17px}
+#highlight b{font-size:14px;color:#32528a}
+#highlight .major{color:#193e92;font-weight:700;font-size:32px;line-height:1.45;margin:5px 0}
+.major span{font-size:14px}
+#timeline ul{list-style:none;padding:0;margin:0 0 0 4px}
+#timeline li{position:relative;padding:0 0 15px 16px;border-left:1px solid #dbe5f1}
+#timeline li:first-child{margin-top:19px}
+#timeline li:last-child{padding-bottom:0;border-color:transparent}
+#timeline li:before{content:"";position:absolute;top:5px;left:-5px;background:white;border:2px solid #7291cf;border-radius:50%;width:9px;height:9px;box-sizing:border-box}
+#timeline .head{gap:2px 8px}
+#timeline li a,#timeline time{font-size:12px;overflow-wrap:anywhere}
+#timeline li strong{color:#203555;font-size:13px}
+#timeline p{font-size:12px;margin-top:3px}
+#timeline details{margin-top:12px}
+#numbers{margin-top:16px}
+#numbers tr:has([aria-pressed=true]){background:#f5f9ff}
+#numbers td{font-size:14px;padding:12px 10px}
+#numbers button{font-weight:600;color:#264f9b}
+#numbers button:hover{text-decoration:underline}
+#numbers :is(.peers td:nth-child(4),.history td:nth-child(3)){font-weight:650}
+.mini{display:flex;justify-content:flex-end;gap:4px;align-items:flex-end;height:28px}
+.mini i{background:#7497ea;border-radius:2px 2px 0 0;width:9px}
+.mini i:last-child{background:#2955b8}
+.mini i.na{background:#c8d2e2}
+.methods p{margin-top:10px}
+.methods summary{line-height:30px}
+@media(max-width:1230px){
+ #issuers button{flex-direction:column;align-items:flex-start;padding:10px 12px}
+ #figures div+div{padding-left:10%}
+}
+@media(max-width:1070px){
+ #highlight{margin-top:10px}
+ #timeline .head{justify-content:flex-start;gap:4px 14px}
+}
+@media(max-width:990px){
+ #numbers td{font-size:13px;padding:9px 6px}
+ #numbers small{display:block;margin:1px 0 0}
+ .mini{gap:2px}
+ .mini i{width:7px}
+}
+@media(max-width:730px){
+ #issuers{gap:6px;grid-template-columns:repeat(6,minmax(0,1fr))}
+ #issuers button{padding:7px 2px;align-items:center;gap:0}
+ #issuers strong{font-size:13px}
+ #issuers span{font-size:10px}
+ #issuers button:nth-child(n+4){grid-column:span 3}
+ #issuers button{grid-column:span 2}
+ #figures{margin:16px 0;gap:5px;grid-template-columns:1.22fr 1fr 1fr}
+ #figures div+div{padding-left:9%}
+ #figures span{font-size:11px}
+ #figures strong{font-size:clamp(16px,4.2vw,22px)}
+ #numbers table,#numbers tbody{display:block;white-space:normal}
+ #numbers thead{position:absolute;clip-path:inset(100%);overflow:hidden;height:1px;width:1px}
+ #numbers tr{display:grid;align-items:center;gap:8px 4px;padding:10px 5px;border-bottom:1px solid #e1eaf6;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #numbers td{padding:0;text-align:left;border:none;font-size:13px}
+ #numbers tr td:first-child{position:static;background:none}
+ #numbers td:nth-child(2){text-align:right;font-size:11px;color:var(--muted)}
+ #numbers .peers td:nth-child(3){grid-column:3;grid-row:1}
+ #numbers .peers td:nth-child(7){grid-column:1;grid-row:2;color:var(--muted);font-size:11px}
+ #numbers .peers td:nth-child(n+4):nth-child(-n+6){grid-row:3}
+ #numbers .history td:nth-child(7){grid-column:3;grid-row:1;text-align:right}
+ #numbers .history td:nth-child(6){grid-column:1/4;font-size:12px}
+ #numbers .history td:nth-child(6):before{content:"员工代扣　";color:var(--muted)}
+ #numbers .history td:nth-child(n+3):nth-child(-n+5):before,#numbers .peers td:nth-child(n+4):nth-child(-n+6):before{content:attr(data-label);display:block;color:var(--muted);font-size:11px;font-weight:400}
+ #numbers .history td:nth-child(4),#numbers .peers td:nth-child(5){text-align:center}
+ #numbers .history td:nth-child(5),#numbers .peers td:nth-child(6){text-align:right}
+ #numbers small{font-size:10px}
+ #chart{height:218px}
+ .switch button{padding:5px 7px}
+ #legends{gap:10px}
+ #range{gap:1px}
+ #range button{padding:4px 6px}
+}
+@media(max-width:450px){
+ #range{margin-left:auto}
+ #figures span{font-size:10.5px}
+ #highlight{padding:12px}
+ #highlight .major{font-size:26px}
+ #numbers .peers td:nth-child(7){margin-top:-6px}
+}
+@media(max-width:375px){
+ #issuers strong{font-size:11px}
+ #figures strong{font-size:15px}
+ #figures div+div{padding-left:4%}
+ #numbers td{font-size:12px}
+ #numbers td:nth-child(2){font-size:10px}
+ .mini i{width:5px}
+}

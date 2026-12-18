@@ -109,6 +109,18 @@ class DailyTest(unittest.TestCase):
         self.assertFalse(daily.belongs(daily.SEMIS, "etf"))
         self.assertFalse(daily.belongs(daily.SEMIS, "cnn"))
 
+    def test_buyback_bootstrap_preserves_newer_published_market(self):
+        local = daily.parse(daily.SEMIS, Path("web/data_semis.js").read_text(encoding="utf-8"))
+        live = dict(local, checked="2099-01-01T00:00:00+00:00")
+        expected = live.pop("buybacks")
+        with patch.object(daily, "FILES", {daily.SEMIS: "SEMIS"}), \
+             patch.object(daily, "published", return_value=live), patch.object(daily, "save"):
+            merged = daily.restore("site", publishing=True)[daily.SEMIS]
+            self.assertEqual(merged["checked"], live["checked"])
+            self.assertEqual(merged["buybacks"], expected)
+            live["buybacks"] = {"MU": {"checked": live["checked"]}}
+            self.assertEqual(daily.restore("site", publishing=True)[daily.SEMIS], live)
+
     def test_first_semis_publication_requires_real_archive_on_verify(self):
         homepage = "<!DOCTYPE html><title>市场周期监控-首页</title>".encode()
         with patch.dict(os.environ, GITHUB_RUN_ID="offline"), \

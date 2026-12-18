@@ -1,0 +1,118 @@
+"""Offline checks for cash flow conventions and incremental updates."""
+import json
+import unittest
+from datetime import datetime, timezone
+from unittest.mock import patch
+
+import collect_buybacks as b
+import collect_semis as semis
+
+
+class BuybacksTest(unittest.TestCase):
+    def test_micron_authorization_not_cash(self):
+        text = """December 17, 2026 authorized a $36.00 billion increase in the amount
+            authorized under its stock repurchase program.
+            STATEMENTS OF CASH FLOWS (In millions) Three months ended December 3, 2026
+            Cash flows from operating activities
+            Repurchases of common stock - withholdings on employee equity awards (1,403 ) (367 )
+            Repurchases of common stock - repurchase program — (300 )"""
+        row = b.parse_release("MU", "2027Q1", "url", text)
+        self.assertEqual((row["buy"], row["increase"], row["tax"]), (0, 36000, 1403))
+        with self.assertRaises(ValueError):
+            b.parse_release("MU", "2027Q2", "url", text)
+        with self.assertRaises(ValueError):
+            b.parse_release("MU", "2027Q1", "url", text.split("awards")[0])
+
+    def test_discrete_columns(self):
+        text = """November 17, 2026 third quarter ended October 25, 2026
+            approved an increase of $150 billion to the company’s share repurchase authorization
+            $227.3 billion remaining under its share repurchase authorization.
+            STATEMENTS OF CASH FLOWS (In millions) Three Months Ended Nine Months Ended
+            Cash flows from operating activities
+            Payments related to repurchases of common stock (22,122 ) (12,456 ) (61,166 )
+            Payments related to employee stock plan taxes (1,707 ) (2,429 )"""
+        row = b.parse_release("NVDA", "2027Q3", "url", text)
+        self.assertEqual((row["increase"], row["balance"]), (150000, 227300))
+        self.assertEqual((row["buy"], row["tax"]), (22122, 1707))
+
+    def test_ytd_gaps_and_rollover(self):
+        raw = {"2025Q4":dict(buy=900,tax=None), "2026Q1":dict(buy=300,tax=367),
+               "2026Q2":dict(buy=650,tax=545), "2026Q3":dict(buy=650,tax=762)}
+        rows = b.quarters("MU", raw)
+        self.assertEqual([v["buy"] for v in rows.values()], [None, 300, 350, 0])
+        self.assertEqual(rows["2026Q2"]["tax"], 178)
+        self.assertEqual(b.quarters("AMD", raw)["2026Q3"]["buy"], 650)
+        raw["2026Q3"]["buy"] = 600
+        with self.assertRaises(ValueError):
+            b.quarters("QCOM", raw)
+
+    def test_qualcomm_filing(self):
+        page = """CASH FLOWS - USD ($) $ in Millions 12 Months Ended Sep. 27, 2026 Sep. 28, 2025
+            Repurchases and retirements of common stock (7,817) (8,791)
+            Payments of tax withholdings related to vesting of share-based awards (1,134) (1,115)
+            $19.6 billion remained authorized for repurchase under our stock repurchase program"""
+        rows = b.qualcomm("2026Q4", "url", page)
+        self.assertEqual(rows["2026Q4"]["balance"], 19600)
+        self.assertNotIn("balance", rows["2025Q4"])
+        self.assertEqual(rows["2025Q4"]["buy"], 8791)
+        rows["2026Q3"] = dict(buy=6806, tax=888)
+        self.assertEqual(b.quarters("QCOM", rows)["2026Q4"]["buy"], 1011)
+
+    def test_missing_korean_cash_not_zero(self):
+        text = ("millions KRW Fiscal Quarter Q3 2026 Q2 2026 Q1 2026 Period Ending "
+                "Sep 30, 2026 Jun 30, 2026 Mar 31, 2026 Operating Cash Flow "
+                "Repurchase of Common Stock -28,841,739 - 0 ")
+        rows = b.korean_cash(text)
+        self.assertEqual([r["buy"] for r in rows.values()], [28841739,None,0])
+        for invalid in [text.replace("KRW","USD"), text.replace("Q3","Q2"), text.replace("-28","28")]:
+            with self.assertRaises(ValueError):
+                b.korean_cash(invalid)
+
+    def test_incremental_cash(self):
+        url = b.IR["MU"] + "/release"
+        index = json.dumps({"GetFinancialReportListResult": [
+            dict(ReportYear=2026,ReportSubType="Second Quarter",
+                 Documents=[dict(DocumentCategory="news",DocumentPath=url)])]})
+        old = {"2026Q1":dict(buy=300,tax=367), "2026Q2":dict(buy=650,tax=545,url=url)}
+        rows = b.quarters("MU", old)
+        def get(address):
+            self.assertEqual(address, b.IR["MU"] + b.REPORTS)
+            return index
+        new = b.refresh_cash("MU", rows, get)
+        self.assertEqual(new, old)
+        self.assertEqual(b.quarters("MU", new), rows)
+
+    def test_untrusted_urls_and_feed_deduplication(self):
+        for url in ("https://other.example/","javascript:bad","//ir.amd.com@other.example/"):
+            with self.assertRaises(ValueError):
+                b.link("AMD", url)
+        feed = """<rss><channel><item><title>Announces New $6 Billion Share Repurchase Authorization</title>
+           <pubDate>Thu, 17 Dec 2026 16:01:00 -0500</pubDate>
+           <link>http://ir.amd.com/new</link></item></channel></rss>"""
+        first = b.announcements("AMD",feed,[])
+        self.assertEqual(first[0]["increase"],6000)
+        self.assertEqual(first[0]["url"],"https://ir.amd.com/new")
+        self.assertEqual(b.announcements("AMD",feed,first), first)
+
+    def test_failure_isolation(self):
+        old = semis.load(semis.PUBLIC)["buybacks"]
+        feed = "<rss><channel><item><title>Other news</title></item></channel></rss>"
+        def get(url):
+            if url in b.FEEDS.values():
+                return feed
+            if url == b.SK_CASH:
+                return ("millions KRW Fiscal Quarter Q4 2026 Period Ending Dec 31, 2026 "
+                        "Operating Cash Flow Repurchase of Common Stock -1,234 ")
+            raise TimeoutError()
+        with patch("builtins.print"):
+            data = b.refresh(old, datetime(2027, 3, 1, tzinfo=timezone.utc), get)
+        self.assertEqual(data["MU"]["rows"],old["MU"]["rows"])
+        self.assertEqual(data["MU"]["checked"],old["MU"]["checked"])
+        self.assertEqual(data["MU"]["failed"],["财报"])
+        self.assertEqual(data["SK"]["failed"],[])
+        self.assertEqual(data["SK"]["rows"]["2026Q4"]["buy"],1234)
+        self.assertEqual(data["SK"]["rows"]["2026Q3"],old["SK"]["rows"]["2026Q3"])
+
+
+if __name__ == "__main__":
+    unittest.main()

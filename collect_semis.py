@@ -13,6 +13,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import requests
+import collect_buybacks
 
 ROOT = Path(__file__).resolve().parent
 PUBLIC = ROOT / "web/data_semis.js"
@@ -313,6 +314,9 @@ def collect(old, now, get=download, local=None):
         raise ValueError("missing common quarter")
     if any(len(data[k]) < 21 for k in ("credit", "rates", "positions")):
         raise ValueError("insufficient history")
+    data["buybacks"] = collect_buybacks.refresh(old.get("buybacks", {}), now, get)
+    for symbol, item in data["buybacks"].items():
+        errors.extend(f"{symbol} 回购{source}" for source in item["failed"])
     data["failed"] = sorted(errors)
     data["checked"] = now.isoformat(timespec="seconds")
     return data

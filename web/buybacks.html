@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
+<title>半导体股票回购 · CycWatch</title>
+<link rel="stylesheet" href="nav.css">
+<link rel="stylesheet" href="dashboard.css">
+<link rel="stylesheet" href="semis.css">
+<link rel="stylesheet" href="buybacks.css">
+<script defer src="echarts.min.js"></script>
+<script defer src="data_semis.js"></script>
+<script defer src="buybacks.js"></script>
+<script defer src="nav.js?v=4"></script>
+</head>
+<body>
+<main class="wrap">
+<header>
+<h1>半导体股票回购</h1>
+<p>跟踪回购授权、剩余额度与季度现金支出</p>
+<div class="data-date">最近检查 <time id="asof">—</time></div>
+</header>
+<nav class="semis-tabs" aria-label="半导体看板"><a href="semis.html">行情与产业</a><a href="buybacks.html" aria-current="page">股票回购</a></nav>
+<div id="notice" role="status">正在读取回购记录…</div>
+<div id="dashboard" hidden>
+<div id="issuers" role="group" aria-label="选择半导体公司"></div>
+<div class="heroGrid" id="focus">
+<section class="panel trend">
+<div class="head">
+<h2 id="company"></h2>
+<div class="switch" id="period" role="group" aria-label="回购金额统计周期">
+<button data-value="1" aria-pressed="true">单季</button>
+<button data-value="4" aria-pressed="false">滚动四季</button>
+</div>
+</div>
+<div id="figures" aria-live="polite"></div>
+<div class="head chartHead">
+<div id="legends"></div>
+<div id="range" role="group" aria-label="图表时间范围">
+<button data-value="4" aria-pressed="false">近 4 季</button>
+<button data-value="8" aria-pressed="true">近 8 季</button>
+<button data-value="0" aria-pressed="false">全部</button>
+</div>
+</div>
+<div class="plot" id="chart" role="img"></div>
+<div id="chartNote" class="note"></div>
+</section>
+<section class="panel plan">
+<div class="head"><h2>授权与进度</h2><a id="newsLink" target="_blank" rel="noopener noreferrer">公司公告 ↗</a></div>
+<div id="highlight"></div>
+<div id="timeline"></div>
+</section>
+</div>
+<section class="panel" id="comparison">
+<div class="head"><h2 id="tableTitle">同业对照</h2>
+<div class="switch" id="view" role="group" aria-label="切换回购数据表">
+<button data-value="peers" aria-pressed="true">公司对比</button>
+<button data-value="history" aria-pressed="false">逐季明细</button>
+</div>
+</div>
+<div id="numbers"></div>
+<p class="note" id="tableNote"></p>
+</section>
+<details class="panel methods">
+<summary>数据来源与计算方法</summary>
+<p>财季按各公司财年标注。美光与高通使用财年累计现金流，本季金额等于本期累计减上季累计，第一季直接使用当期值。英伟达与 AMD 使用财报单季现金流。员工股权代扣税款单列。高通回购支出包含已付消费税。</p>
+<p>SK 海力士使用 Stock Analysis 普通股回购现金流，可能包含员工激励用途。回购及注销计划按公司公告单独展示。金额保留原币，美元和韩元不合计。</p>
+<p>滚动四季仅合计连续四个财季。同比与上年同一财季或相应四季比较，基期为零时不计算百分比。0 代表明确无支出，— 代表缺少可核实数据。每个财季可在逐季明细中查阅原文。</p>
+<p>随半导体定时任务检查财报目录与公司新闻订阅。财报给出的授权增量和余额按披露时点列示，单独公告由标题关键词筛选并链接原文。授权允许公司在未来回购，实际支出和注销进度以之后的披露为准。</p>
+</details>
+</div>
+</main>
+</body>
+</html>

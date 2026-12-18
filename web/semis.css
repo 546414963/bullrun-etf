@@ -1,6 +1,9 @@
 *{box-sizing:border-box}
 body{margin:0;font:14px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums;--blue:#315bd5;--teal:#067f78;--muted:#596e89;--line:#e3eaf3;--orange:#cc6426}
 .wrap{position:relative;z-index:1;margin:auto;max-width:1340px}
+.semis-tabs{display:flex;border-bottom:1px solid #d6e0ec;gap:24px;margin:0 0 18px}
+.semis-tabs a{font-size:14px;color:#526784;font-weight:600;padding:0 3px 10px;text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px}
+.semis-tabs a:hover,.semis-tabs a[aria-current]{color:#234fc0;border-color:#3565e0}
 button{cursor:pointer;font:inherit;color:inherit;background:none;border:none;padding:0}
 a{color:#2658ad;text-decoration:none}
 a:hover{text-decoration:underline}

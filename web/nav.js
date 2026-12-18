@@ -26,7 +26,7 @@
      match:['official.html','etf.html','dividend.html','csi500.html','chinext.html']},
     {id:'nasdaq',   label:'纳指ETF', color:'#1fc7b0', icon:ICONS.nasdaq, route:'nasdaq.html',
      match:['nasdaq.html']},
-    {id:'semis', label:'美股半导体', color:'#3b68da', icon:ICONS.chip, route:'semis.html', match:['semis.html']},
+    {id:'semis', label:'美股半导体', color:'#3b68da', icon:ICONS.chip, route:'semis.html', match:['semis.html','buybacks.html']},
     {id:'feargreed', label:'恐慌与贪婪', color:'#f59042', icon:ICONS.etf, route:'fear-greed.html',
      match:['fear-greed.html','fear-greed-history.html']},
     {id:'industry', label:'行业ETF', color:'#e0457b', icon:ICONS.industry, route:'industry_metal.html',
