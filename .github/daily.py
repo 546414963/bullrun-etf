@@ -12,11 +12,18 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cnn_history import prepare_history
+from etf_broad import validate as validate_broad
+from etf_pulse import validate as validate_pulse
 
 BJT = timezone(timedelta(hours=8))
+BROAD = "data_etf_broad"
+PULSE = "data_etf_pulse"
+EXTRA = {BROAD: validate_broad, PULSE: validate_pulse}
 FILES = {
     "data_etf_official": "ETF_OFFICIAL_CONFIG",
     "data_etf_nasdaq": "ETF_NASDAQ_CONFIG",
+    BROAD: "ETF_BROAD",
+    PULSE: "ETF_PULSE",
     "data_fear_greed": "CNN_FNG_DATA",
     "data_semis": "SEMIS",
 }
@@ -96,6 +103,8 @@ def parse(name, text):
     elif name == CNN:
         if not data["history"] or not data["indicators"] or not 0 <= data["headline"]["score"] <= 100:
             raise ValueError("Invalid CNN data")
+    elif name in EXTRA:
+        EXTRA[name](data)
     else:
         codes = data["config"]["codes"]
         if len(codes) != (10 if name.endswith("official") else 5) or not data["series"]["TOTAL"]:
@@ -111,6 +120,8 @@ def stamp(name, data):
         return data["checked"], data["market"]["date"]
     if name == CNN:
         return data["asOf"], data["updated"]
+    if name in EXTRA:
+        return data["days"][-1], data["config"].get("checkedFor", "")
     return data["config"]["latest"], data["totalFund"]["latestDate"]
 
 
@@ -129,7 +140,8 @@ def fresh(source, archives, target):
         return datetime.fromisoformat(archives[CNN]["updated"]) >= target
     day = target.date().isoformat()
     return all(data["config"].get("checkedFor", "") >= day or
-               (data["totalFund"]["latestDate"] >= day and data["config"]["latest"] >= day)
+               (name in EXTRA and data["days"][-1] >= day) or
+               (name not in EXTRA and data["totalFund"]["latestDate"] >= day and data["config"]["latest"] >= day)
                for name, data in archives.items() if belongs(name, source))
 
 
@@ -148,6 +160,9 @@ def published(name):
         f"https://bullrun-c80.pages.dev/{name}.js?run={os.environ['GITHUB_RUN_ID']}-{time.time_ns()}",
     ])
     text = raw.decode("utf-8")
+    if (name in EXTRA and text.lower().startswith("<!doctype html>")
+            and "<title>恐慌与贪婪指数 | CycWatch</title>" in text):
+        return None
     # Pages serves index.html with HTTP 200 until this new archive's first deployment.
     # Verification still requires the actual JSON, never the local fallback.
     if name == SEMIS and "<title>市场周期监控-首页</title>" in text and text.lower().startswith("<!doctype html>"):
@@ -163,7 +178,7 @@ def restore(source, publishing=False):
         live = published(name)
         local = parse(name, Path(f"web/{name}.js").read_text(encoding="utf-8"))
         if live is None:
-            if name != SEMIS or source != "site":
+            if name not in (SEMIS, BROAD, PULSE) or source != "site":
                 raise ValueError(f"Missing published archive: {name}")
             data = local
         else:
@@ -281,7 +296,15 @@ def validate(source):
         latest = stamp(name, data)[0]
         if latest < os.environ["BASE_" + name]:
             raise ValueError(f"{name} regressed to {latest}")
-        if source == "etf":
+        if name in EXTRA:
+            if os.environ.get(name.split("_")[-1].upper() + "_OUTCOME") == "failure":
+                print(f"::warning::{name} 采集失败，保留原归档和检查时间，等待下次漏跑补采")
+                continue
+            if not etf_dates or data["days"] != etf_dates[-len(data["days"]):] or latest > day:
+                raise ValueError(f"{name} 未覆盖同一沪深交易日历")
+            data["config"]["checkedFor"] = day
+            save(name, data)
+        elif source == "etf":
             base = os.environ["BASE_" + name]
             for code in data["config"]["codes"]:
                 rows = data["series"][code]

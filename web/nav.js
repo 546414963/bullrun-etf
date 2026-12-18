@@ -24,7 +24,7 @@
 
   var NAV_CONFIG = [
     {id:'etf',      label:'宽基指数ETF', color:'#8b7cff', icon:ICONS.etf, route:'official.html',
-     match:['official.html','etf.html','dividend.html','csi500.html','chinext.html']},
+     match:['official.html','official-v2.html','etf.html','csi500.html','csi1000.html','chinext.html','star50.html']},
     {id:'nasdaq',   label:'纳指ETF', color:'#1fc7b0', icon:ICONS.nasdaq, route:'nasdaq.html',
      match:['nasdaq.html']},
     {id:'semis', label:'美股半导体', color:'#3b68da', icon:ICONS.chip, route:'semis.html', match:['semis.html','buybacks.html']},

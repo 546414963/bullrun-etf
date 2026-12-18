@@ -1,0 +1,77 @@
+.pulse .threshold,.pulse .dates,.pulse .threshold label:not([hidden]){display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pulse .threshold{color:#516680;font-size:13px}
+.pulse #mode,.pulse #symbol,.pulse #multiple{background:#f3f7fc;border:1px solid #dae6f2;border-radius:7px;color:#235593;padding:7px 9px;font:600 13px "Segoe UI","Microsoft YaHei",sans-serif}
+.pulse #multiple{width:75px;background:white}
+.pulse #source{font-size:12px;color:#506783}
+.pulse #metrics>div{padding-left:clamp(8px,1.7vw,24px)}
+.pulse #metrics>div:first-child{padding-left:0}
+.pulse .bar .legend{margin:0}
+.pulse .legend span:nth-child(n):before{height:9px;width:9px;vertical-align:0}
+.pulse .legend span:nth-child(3):before{background:#657da8}
+.pulse .legend span:nth-child(4):before{background:#d4dfec}
+.pulse .quote .legend span:first-child:before{background:#a7bddc}
+.pulse .quote .legend span:nth-child(2):before{background:#d28d2b;height:3px;width:13px;vertical-align:middle}
+.pulse .quote .legend span:last-child:before,.pulse .panel:has(#past) .legend span:last-child:before{background:#295fba;height:3px;width:13px;vertical-align:middle}
+.pulse .table-note{margin:9px 0}
+.pulse .heat-scroll{overflow:auto;padding-bottom:5px;scrollbar-width:thin}
+.pulse #heat{min-width:770px}
+.pulse .grid-row{display:grid;grid-template-columns:200px minmax(330px,1fr) 66px 66px 100px;align-items:center;height:30px;line-height:1.3;font-size:13px;text-align:right}
+.pulse .grid-row.selected{background:#f1f6fe;border-radius:6px;font-weight:600}
+.pulse .grid-row .ticker{font-size:12px;text-align:left;padding:4px;white-space:nowrap}
+.pulse .grid-row .ticker:hover,.pulse .grid-row.selected .ticker{color:#235da8}
+.pulse .labels{font-size:11px;color:#687e97}
+.pulse .labels>span:first-child{text-align:left;padding:4px}
+.pulse .labels div{display:flex;justify-content:space-between}
+.pulse .cells{display:grid;grid-template-columns:repeat(48,1fr);gap:2px}
+.pulse .cells button{border-radius:2px;min-width:0;height:22px;padding:0}
+.pulse .cells button:nth-child(25){border-left:2px solid white}
+.pulse .cells button:hover{outline:2px solid #22568c;z-index:1}
+.pulse #readout{background:#f1f6fc;color:#355372;border-radius:8px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:6px 20px;font-size:13px;align-items:center;margin:10px 0 16px}
+.pulse #tape,.pulse #past{height:260px;margin-top:10px;touch-action:pan-y}
+.pulse #hits button,.pulse #compare button{color:#225ca0;font-weight:600;padding:4px 0}
+.pulse #compare tr{cursor:pointer}
+.pulse #compare tr.chosen{background:#edf5ff}
+.pulse #compare tr.chosen td:first-child{box-shadow:inset 3px 0 #3674be}
+.pulse details{border-top:1px solid #e6edf6;color:#506783;padding-top:12px;font-size:13px;line-height:1.8}
+.pulse summary{cursor:pointer;font-weight:600}
+@media(max-width:970px){
+ .pulse table{display:table;width:100%;text-align:right}
+ .pulse tbody{display:table-row-group}
+ .pulse thead{display:table-header-group;position:static;clip-path:none;height:auto;width:auto}
+ .pulse tbody tr{display:table-row;text-align:right}
+ .pulse .tbl-scroll table :is(td,th){padding:6px 9px;font-size:12px}
+ .pulse table :is(th,td):first-child{position:sticky;left:0;background:#f6f9fc}
+ .pulse #metrics>div:nth-child(odd){padding-left:0}
+ .pulse #metrics>div:last-child{grid-column:1/-1;display:flex;align-items:baseline;gap:6px}
+ .pulse #metrics>div:last-child small:first-child{margin:0}
+}
+@media(max-width:700px){
+ .pulse .grid-row{grid-template-columns:55px minmax(0,1fr);font-size:12px}
+ .pulse #heat{min-width:0}
+ .pulse .grid-row>span:not(:first-child),.pulse .labels div span:nth-child(even){display:none}
+ .pulse .cells{gap:1px;touch-action:pan-y}
+ .pulse .cells button{border-radius:1px;height:24px}
+ .pulse .cells button:nth-child(25){border-width:1px}
+ .pulse .labels div{font-size:10px}
+ .pulse .grid-row .ticker,.pulse .labels>span:first-child{font-family:monospace;font-weight:600;position:sticky;left:0;z-index:2;background:white;overflow:hidden;width:54px;height:28px}
+ .pulse .grid-row.selected .ticker{background:#f1f6fe}
+ .pulse .grid-row .ticker{font-size:0}
+ .pulse .grid-row .ticker:before{content:attr(data-ticker);font-size:12px}
+ .pulse .threshold{font-size:12px}
+ .pulse #readout{font-size:12px;gap:5px 12px}
+ .pulse .dates{gap:3px}
+ .pulse .dates button,.pulse .dates select{padding-inline:7px}
+ .pulse #symbol{max-width:100%}
+ .pulse .bar .legend{font-size:10px;gap:6px}
+ .pulse .bar .legend span:before{height:7px;width:7px;margin-right:3px}
+ .pulse .tbl-scroll table :is(td,th){font-size:11px;padding:6px}
+ .pulse .tbl-scroll table,.pulse .tbl-scroll tbody{display:block;white-space:normal}
+ .pulse .tbl-scroll thead{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+ .pulse .tbl-scroll tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:left;gap:5px 0;border-bottom:1px solid #e6edf5;padding:6px 0}
+ .pulse .tbl-scroll tbody tr td{border:0;padding:3px;font-size:12px}
+ .pulse .tbl-scroll tbody tr td:last-child{grid-row:auto;grid-column:auto}
+ .pulse .tbl-scroll tbody tr td:first-child{grid-column:1/-1;position:static;background:none}
+ .pulse .tbl-scroll tbody tr td:before{display:block;content:attr(data-heading);font-size:10px;color:#60748c;font-weight:400}
+ .pulse .tbl-scroll #compare td:last-child{grid-column:span 2}
+ .pulse .tbl-scroll tbody tr td button{font-size:13px}
+}

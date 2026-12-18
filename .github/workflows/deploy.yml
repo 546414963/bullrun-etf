@@ -14,6 +14,8 @@ jobs:
   collect:
     outputs:
       run: ${{ steps.daily.outputs.run }}
+      broad: ${{ steps.broad.outcome }}
+      pulse: ${{ steps.pulse.outcome }}
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -45,6 +47,7 @@ jobs:
         run: |
           set -o pipefail   # 采集失败必须让本步骤失败，否则会拿旧数据继续部署
           export ETF_SESSION_FILE="$RUNNER_TEMP/etf-sessions-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json"
+          echo "ETF_SESSION_FILE=$ETF_SESSION_FILE" >> "$GITHUB_ENV"
           echo "========================================"
           echo "  COLLECTOR START: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           echo "========================================"
@@ -55,6 +58,20 @@ jobs:
           echo "========================================"
           echo "  COLLECTOR DONE: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
           echo "========================================"
+
+      - name: Collect five-minute ETF turnover
+        id: pulse
+        if: steps.daily.outputs.run == 'true'
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python _quick_build.py pulse
+
+      - name: Update broad ETF universe
+        id: broad
+        if: steps.daily.outputs.run == 'true'
+        continue-on-error: true
+        timeout-minutes: 9
+        run: python _quick_build.py broad
 
       # ============ 端到端验证 ============
       - name: Verify output (data freshness)
@@ -145,6 +162,9 @@ jobs:
       # ============ 部署阶段 ============
       - name: Reject stale or incomplete collections
         if: steps.daily.outputs.run == 'true'
+        env:
+          BROAD_OUTCOME: ${{ steps.broad.outcome }}
+          PULSE_OUTCOME: ${{ steps.pulse.outcome }}
         run: python .github/daily.py validate etf
 
       - uses: actions/upload-artifact@v4
@@ -163,6 +183,15 @@ jobs:
     with:
       source: etf
     secrets: inherit
+
+  report-collection-failure:
+    needs: [collect, publish]
+    if: always() && (needs.collect.outputs.broad == 'failure' || needs.collect.outputs.pulse == 'failure')
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::宽基分类 ${{ needs.collect.outputs.broad }}，分时成交 ${{ needs.collect.outputs.pulse }}。未完成的归档将在下个检查时段补采。"
+          exit 1
 
   site:
     if: github.event_name == 'push'

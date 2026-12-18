@@ -166,7 +166,13 @@ def fill_szse(dates, codes, shares, series, base=""):
 def main():
     target = sys.argv[1] if len(sys.argv) > 1 else "official"
 
-    if target == "official":
+    if target == "pulse":
+        from etf_pulse import build
+        ak.set_timeout((10, 30))
+        build(WEB / "data_etf_pulse.js")
+        return
+
+    if target in ("official", "broad"):
         CODES_CFG = [
             ("510050", "上证50ETF华夏", "#c0392b", "SSE"),
             ("510300", "沪深300ETF华泰柏瑞", "#d04536", "SSE"),
@@ -179,6 +185,12 @@ def main():
             ("159919", "沪深300ETF嘉实", "#e67e22", "SZSE"),
             ("159915", "创业板ETF易方达", "#3498db", "SZSE"),
         ]
+        if target == "broad":
+            from etf_broad import build
+            end = os.environ.get("DAILY_TARGET") or date.today().isoformat()
+            ak.set_timeout((10, 30))
+            build(WEB / "data_etf_broad.js", trade_dates(START, end), [c[0] for c in CODES_CFG])
+            return
         GROUPS = [
             {"name": "上证50",   "codes": ["510050"]},
             {"name": "沪深300",  "codes": ["510300","510310","510330","159919"]},

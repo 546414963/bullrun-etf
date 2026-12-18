@@ -3,3 +3,9 @@
 
 /data_semis.js
   Cache-Control: no-cache, must-revalidate
+
+/data_etf_broad.js
+  Cache-Control: no-cache, must-revalidate
+
+/data_etf_pulse.js
+  Cache-Control: no-cache, must-revalidate

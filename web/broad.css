@@ -1,0 +1,108 @@
+nav.tabs{display:inline-flex;gap:2px;background:#e9eef5;padding:4px;border-radius:10px;margin:0 0 16px;max-width:100%;flex-wrap:wrap}
+nav.tabs a{flex:auto;text-align:center;text-decoration:none;color:#52657b;font-size:13px;font-weight:600;padding:9px 13px;border-radius:7px;white-space:nowrap}
+nav.tabs a:hover{color:#c95d0d}
+nav.tabs a.active{background:#fff;color:#d35d09;box-shadow:0 1px 4px #1428461c}
+.broad *{box-sizing:border-box}
+.broad{margin:0;font:14px/1.45 "Segoe UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+.broad .wrap{margin:auto}
+.broad :is(button,select){font:inherit;cursor:pointer;background:none;border:0;color:inherit}
+.broad button:disabled{cursor:default;opacity:.43}
+.broad :is(button,select):focus-visible{outline:2px solid #287ed6}
+.broad .positive{color:#cc3934}
+.broad .negative{color:#087e61}
+.broad .bar{display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.broad .panel{margin:0 0 16px}
+.broad .bar h2{margin:0;font-size:17px;line-height:1.55}
+.broad .switch,.broad .dates{display:inline-flex;gap:3px;align-items:center;flex-wrap:wrap;color:#5b6e86;font-size:13px}
+.broad .switch button,.broad .dates button,.broad .dates select{border-radius:7px;padding:6px 11px;font-weight:600}
+.broad .switch button[aria-pressed=true]{background:#e8f2ff;color:#1b5fa9}
+.broad .switch button:hover:not(:disabled),.broad .dates button:hover:not(:disabled){background:#eef4fd;color:#194f96}
+.broad .type{font-size:12px}
+.broad .type button[aria-pressed=true]{background:#edf1f7;color:#263e5b}
+.broad #metrics,.broad #singleMetrics{display:flex;gap:10px;margin-top:16px;align-items:center}
+.broad :is(#metrics,#singleMetrics)>div{flex:1;min-width:0;border-left:1px solid #e5ebf3;padding:0 0 0 clamp(10px,2vw,28px)}
+.broad :is(#metrics,#singleMetrics)>div:first-child{border:none;padding-left:0}
+.broad :is(#metrics,#singleMetrics) small:first-child{display:block;color:#53677f;font-size:13px;margin-bottom:4px}
+.broad :is(#metrics,#singleMetrics) strong{font-weight:700;font-size:clamp(18px,1.65vw,26px);line-height:1.4;letter-spacing:-.02em}
+.broad small{font-weight:400;color:#697e95;font-size:11px}
+.broad strong+small{margin-left:5px}
+.broad #metrics .breadth{flex:1.25;color:#65788f;font-size:12px}
+.broad .breadth>div{display:flex;justify-content:space-between}
+.broad .meter{border-radius:6px;overflow:hidden;background:#e5ebf2;height:6px;margin:9px 0 6px}
+.broad .meter i:first-child,.broad .legend span:first-child:before{background:#df5146}
+.broad .meter i:last-child,.broad .legend span:nth-child(2):before{background:#19a37b}
+.broad .legend{display:flex;gap:15px;align-items:center;flex-wrap:wrap;color:#596d85;font-size:12px;margin-top:7px}
+.broad .legend span:before{content:"";display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+.broad .legend span:nth-child(3):before{width:14px;height:3px;background:#316dbb;vertical-align:middle}
+.broad .trend{padding-bottom:9px}
+.broad #trend,.broad #singleTrend{height:267px;touch-action:pan-y}
+.broad .dates button,.broad .dates select{background:#f1f5fa;padding:5px 10px;min-height:32px;color:#30557f}
+.broad .dates #previous,.broad .dates #next{font-size:21px;line-height:1}
+.broad #count{font-size:13px;margin-left:6px}
+.broad table{width:100%;border-spacing:0;white-space:nowrap;margin-top:15px;text-align:right;font-size:14px}
+.broad th,.broad td{padding:10px 9px;border-bottom:1px solid #ebf0f5}
+.broad th{color:#5b6e86;background:#f5f8fc;font-size:12px}
+.broad th:first-child,.broad td:first-child{text-align:left}
+.broad th:nth-child(2){color:#1e619f}
+.broad td:nth-child(2),.broad td:nth-child(5){font-weight:650}
+.broad th small{display:block}
+.broad tbody tr:hover{background:#f8faff}
+.broad .fund{display:flex;align-items:center;gap:10px}
+.broad .fund b{font:600 13px "Segoe UI",sans-serif;color:#75859b;min-width:19px;text-align:center}
+.broad tr:nth-child(-n+3) .fund b{color:#ce6519}
+.broad .fund button{padding:2px 0;color:#193651;font-weight:600;font-size:14px}
+.broad .fund button:hover{text-decoration:underline;color:#1e68bf}
+.broad .fund small{display:block}
+.broad .fund em{font-style:normal;padding:1px 5px;color:#3268a6;background:#eaf3ff;border-radius:4px;margin-left:8px}
+.broad td svg{width:88px;display:block;margin-left:auto}
+.broad footer{font-size:12px;color:#5c7089;padding:0 4px}
+.broad footer p{margin:4px 0}
+.broad dialog{border:0;border-radius:16px;padding:22px;max-width:min(900px,95vw);width:100%;color:inherit}
+.broad dialog::backdrop{background:#14243869}
+.broad #close{font-size:24px;padding:0 9px;background:#f2f6fa;border-radius:8px}
+.broad #singleMetrics{margin:20px 0}
+.broad #singleTrend{height:min(350px,49vh)}
+@media(max-width:1100px){
+  .broad table{font-size:13px}
+  .broad td svg{width:65px}
+  .broad td,.broad th{padding:9px 6px}
+}
+@media(max-width:970px){
+  .broad #metrics,.broad #singleMetrics{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  .broad :is(#metrics,#singleMetrics)>div:nth-child(odd){padding:0;border:0}
+  .broad .breadth{grid-column:1/-1}
+  .broad table,.broad tbody{display:block;width:100%}
+  .broad thead{position:absolute;clip-path:inset(100%);height:1px;width:1px;overflow:hidden}
+  .broad tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:5px;border-top:1px solid #e4ebf3;text-align:left;padding:11px 0}
+  .broad .tbl-scroll table td{padding:5px 0;font-size:13px;border:0}
+  .broad td[data-label]:before{content:attr(data-label);display:block;font-size:10px;font-weight:400;color:#687e99}
+  .broad td:first-child{grid-column:1/3}
+  .broad td:last-child{grid-column:3;grid-row:1;align-self:center}
+  .broad .fund{gap:5px}
+  .broad .fund button{white-space:normal;font-size:13px;text-align:left}
+  .broad .fund small{font-size:10px}
+}
+@media(max-width:780px),(min-width:861px) and (max-width:990px){
+  nav.tabs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));width:100%;white-space:normal}
+  nav.tabs a{font-size:12px;padding:9px 2px;grid-column:span 3}
+  nav.tabs a:nth-child(n+3):nth-child(-n+5){grid-column:span 2}
+}
+@media(max-width:460px){
+  nav.tabs a:nth-child(n+3){font-size:0}
+  nav.tabs a:nth-child(n+3):before{content:attr(data-short);font-size:12px}
+}
+@media(max-width:535px){
+  .broad .bar h2{font-size:15px}
+  .broad .switch{font-size:12px;gap:2px}
+  .broad .switch button{padding:7px 6px}
+  .broad #ranges,.broad #singleRanges{width:100%;justify-content:space-between}
+  .broad #ranges button,.broad #singleRanges button{padding:6px 4px}
+  .broad .legend{gap:8px;font-size:11px}
+  .broad .legend small{font-size:10px}
+  .broad :is(#metrics,#singleMetrics) small:first-child{font-size:12px}
+  .broad strong+small{font-size:10px;margin-left:3px}
+  .broad .fund em{margin-left:3px}
+  .broad dialog{padding:14px}
+  .broad #fundTitle{max-width:80%}
+  .broad .tbl-scroll table td{font-size:12px}
+}

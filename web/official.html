@@ -121,14 +121,10 @@
   .stage-toolbar button:hover{background:#fff7ef;}
   .stage-note{margin:8px 2px 0; font-size:11px; line-height:1.75; color:var(--ink3);}
   .stage-note b{color:var(--ink2); font-weight:600;}
-  .tabs{display:inline-flex; gap:2px; background:#e9edf3; padding:4px; border-radius:9px; margin-bottom:18px;}
-  .tabs a{text-decoration:none; color:var(--ink2); font-size:13px; font-weight:600;
-    padding:8px 16px; border-radius:6px; transition:all .15s; white-space:nowrap;}
-  .tabs a:hover{color:var(--orange-d);}
-  .tabs a.active{background:#fff; color:var(--orange-d); box-shadow:0 1px 4px rgba(20,40,70,.10);}
 </style>
 <link rel="stylesheet" href="nav.css?v=2">
 <link rel="stylesheet" href="dashboard.css?v=2">
+<link rel="stylesheet" href="broad.css?v=1">
 </head>
 <body class="official">
 <div class="wrap">
@@ -137,13 +133,8 @@
     <p id="subtitle">—</p>
   </header>
 
-  <div class="tabs">
-    <a href="official.html" class="active">官军资金监控</a>
-    <a href="etf.html">沪深300 ETF</a>
-    <a href="dividend.html">红利 ETF</a>
-    <a href="csi500.html">中证500 ETF</a>
-    <a href="chinext.html">创业板 ETF</a>
-  </div>
+  <nav class="tabs" aria-label="宽基指数分类"></nav>
+  <script src="broad-tabs.js?v=1"></script>
 
 
   <!-- 合计摘要：净申购 / 份额 / 规模，随下方图表悬停日期联动 -->
@@ -204,11 +195,11 @@
 <script src="dashboard-dates.js?v=2"></script>
 <script src="echarts.min.js"></script>
 <script src="data_etf_official.js?v=7"></script>
-<script src="official-app.js?v=1.30"></script>
+<script src="official-app.js?v=1.31"></script>
 <script src="panel-fold.js"></script>
-<script src="nav.js?v=5"></script>
+<script src="nav.js?v=6"></script>
 
 <!-- 构建版本：固定在页面左下角，极淡，不参与交互 -->
-<div style="position:fixed;left:10px;bottom:8px;font-size:9px;line-height:1;color:#c8d0da;opacity:.6;pointer-events:none;user-select:none;z-index:9999;">v1.30</div>
+<div style="position:fixed;left:10px;bottom:8px;font-size:9px;line-height:1;color:#c8d0da;opacity:.6;pointer-events:none;user-select:none;z-index:9999;">v1.31</div>
 </body>
 </html>
