@@ -12,6 +12,8 @@ TARGET = .15
 DECAY = .94
 SESSIONS = 252
 HORIZONS = (5, 21)
+MA_DAYS = (50, 120, 200)
+LOSS_LEVELS = (3, 5, 10)
 WARMUP = max(b for pairs in PAIRS for a, b in pairs)
 RANK_DAYS = 260
 NEUTRAL = 10
@@ -178,6 +180,17 @@ def evidence(closes, nets, h, anchor):
     for key, values in differences.items():
         base[key]["offsets"] = len(values)
         base[key]["spread"] = [round(min(values),2),round(max(values),2)] if values else None
+    # Count each threshold at most once per completed interval. Include the
+    # final close, even if an earlier low has already recovered by that day.
+    for item in base.values():
+        item["hits"] = {str(p): 0 for p in LOSS_LEVELS}
+    for i in range(anchor % h, len(nets)-h, h):
+        low = min(closes[i+1:i+h+1])
+        for p in LOSS_LEVELS:
+            limit = closes[i] * (100-p) / 100
+            if low <= limit or math.isclose(low, limit, rel_tol=1e-12):
+                for name in ("all", regime(nets[i])):
+                    base[name]["hits"][str(p)] += 1
     return base
 
 
@@ -185,16 +198,27 @@ def simulate(closes):
     if len(closes) < WARMUP + RANK_DAYS or not all(math.isfinite(x) and x>0 for x in closes):
         raise ValueError("insufficient or invalid CTA prices")
     state = Trend(closes[0])
-    net = [state.step(x) for x in closes[1:]][WARMUP-2:]
-    return state, net
+    net, trend = [], []
+    for i, price in enumerate(closes[1:], start=1):
+        state.step(price)
+        if i >= WARMUP-1:
+            net.append(state.net)
+            # Same three speeds, before stops and position sizing.
+            trend.append(100 * statistics.fmean(state.signals))
+    return state, net, trend
 
 
 def model(closes, anchor):
-    state, net = simulate(closes)
+    state, net, trend = simulate(closes)
     moves = changes(closes)
     vols = volatility(moves)
     history = closes[WARMUP-1:]
-    scenarios, samples = {}, {}
+    averages = []
+    for days in MA_DAYS:
+        value = statistics.fmean(closes[-days:])
+        averages.append(dict(days=days, value=round(value,2),
+                             gap=round(100*(closes[-1]/value-1),4)))
+    scenarios, samples, trend_samples = {}, {}, {}
     for h in HORIZONS:
         shapes = paths(closes, vols, h)
         width = vols[-1] * math.sqrt(h / SESSIONS)
@@ -203,7 +227,10 @@ def model(closes, anchor):
         scenarios[str(h)] = dict(n=len(shapes), standard=[project(x) for x in (width,0,-width)],
                                  custom=[project(i/100) for i in range(-20,21)])
         samples[str(h)] = evidence(history,net,h,anchor)
+        trend_samples[str(h)] = evidence(history,trend,h,anchor)
     return dict(price=round(closes[-1],2), change=round(100*moves[-1],4),
+                trend=[round(v,4) for v in trend], direction=regime(trend[-1]),
+                averages=averages, trendSamples=trend_samples,
                 vol=round(vols[-1]*100,5), scale=round(state.scale,5) if vols[-1] else None,
                 signals=state.describe(), stops=state.levels(), net=round(net[-1],4),
                 regime=regime(net[-1]), rank=round(percentile(net[-RANK_DAYS:]),2),
@@ -230,5 +257,5 @@ def build(series, now, previous=None):
         anchor_day = valid[len(valid)//2]
     anchor = valid.index(anchor_day)
     return dict(date=days[-1], days=valid, anchor=anchor_day, checked=now.isoformat(timespec="seconds"),
-                target=100*TARGET, neutral=NEUTRAL, decay=DECAY, version=2, rankDays=RANK_DAYS,
+                target=100*TARGET, neutral=NEUTRAL, decay=DECAY, version=3, rankDays=RANK_DAYS,
                 tickers={k: model([series[k][d] for d in days], anchor) for k in SYMBOLS})

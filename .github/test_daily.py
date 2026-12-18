@@ -132,6 +132,16 @@ class DailyTest(unittest.TestCase):
         data = daily.parse(daily.SEMIS, Path("web/data_semis.js").read_text(encoding="utf-8"))
         model = data["cta"]
         daily.check_cta(model)
+        row = model["tickers"]["NDX"]
+        hits = row["trendSamples"]["21"]["short"]["hits"]
+        hits["10"] += 1
+        with self.assertRaisesRegex(ValueError,"risk"):
+            daily.check_cta(model)
+        hits["10"] -= 1
+        last = row["trend"].pop()
+        with self.assertRaisesRegex(ValueError,"series"):
+            daily.check_cta(model)
+        row["trend"].append(last)
         model["tickers"]["NDX"]["scenarios"]["5"]["custom"].pop()
         with self.assertRaisesRegex(ValueError,"scenario"):
             daily.check_cta(model)

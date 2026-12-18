@@ -23,7 +23,7 @@ class CtaTests(unittest.TestCase):
         self.assertIsNone(r["scale"])
         self.assertEqual(r["stops"], {"sell": [], "cover": []})
         for side in (-1,1):
-            state,history = m.simulate([100*math.exp(side*.003*i) for i in range(600)])
+            state,history,_ = m.simulate([100*math.exp(side*.003*i) for i in range(600)])
             self.assertTrue(all(0 < side*net <= 100 for net in history))
             self.assertEqual(state.scale,1)
             self.assertEqual(len(state.levels()["sell" if side==1 else "cover"]),9)
@@ -33,7 +33,7 @@ class CtaTests(unittest.TestCase):
 
     def test_ema_spread_scaling_and_risk(self):
         prices = [90.]*550 + [110.]*49 + [92.]
-        state,_ = m.simulate(prices)
+        state,_,_ = m.simulate(prices)
         self.assertAlmostEqual(state.scale, .15/m.volatility(m.changes(prices))[-1])
         self.assertLess(prices[-1], state.ema[200])
         self.assertGreater(state.signals[-1],0)
@@ -43,6 +43,22 @@ class CtaTests(unittest.TestCase):
             a,b = 1-2/(fast+1),1-2/(slow+1)
             self.assertAlmostEqual(width**2,sum((a**j-b**j)**2 for j in range(1,4000)))
             self.assertAlmostEqual(state.ema[fast], (90*a**49+110*(1-a**49))*a+92*(1-a))
+
+    def test_trend_before_stops_and_sizing_and_simple_averages(self):
+        prices = [100 + 10*math.sin(i/10) + .05*i for i in range(600)]
+        model = m.model(prices, 0)
+        self.assertEqual(len(model["trend"]), len(model["exposure"]))
+        self.assertEqual(model["trend"][:-21],
+                         [round(x,4) for x in m.simulate(prices[:-21])[2]])
+        expected = statistics.mean(s["signal"] for s in model["signals"])
+        self.assertAlmostEqual(model["trend"][-1], expected, places=3)
+        self.assertEqual(model["direction"],m.regime(expected))
+        self.assertNotEqual(model["trend"][-1], model["net"])
+        for days,ma in zip((50,120,200),model["averages"],strict=True):
+            average = sum(prices[-days:])/days
+            self.assertEqual(ma["days"],days)
+            self.assertEqual(ma["value"],round(average,2))
+            self.assertEqual(ma["gap"],round(100*(prices[-1]/average-1),4))
 
     def test_stop_is_one_way_and_reentry_waits_for_breakout(self):
         for side in (1,-1):
@@ -92,10 +108,22 @@ class CtaTests(unittest.TestCase):
         self.assertEqual(m.percentile([1,1,2,2,2]), 75)
         # On the grid 1, 3, 5, 7, only the first two 2-day periods are complete.
         sample = m.evidence([9,10,9,12,8,6,9], [1,10,0,-10,5,6,7], 2, 3)
-        self.assertEqual(sample["all"], dict(n=2,win=50,median=-15,offsets=2,spread=[0,0]))
-        self.assertEqual(sample["short"], dict(n=1,win=0,median=-50,offsets=1,spread=[-50,-50]))
+        self.assertEqual(sample["all"], dict(n=2,win=50,median=-15,offsets=2,spread=[0,0],
+                                             hits={"3":2,"5":2,"10":2}))
+        self.assertEqual(sample["short"], dict(n=1,win=0,median=-50,offsets=1,spread=[-50,-50],
+                                               hits={"3":1,"5":1,"10":1}))
         self.assertEqual(sample["long"]["win"], 100)
         self.assertIsNone(sample["flat"]["median"])
+
+    def test_close_breaches_count_once_even_on_recovery(self):
+        # Two complete windows, one incomplete. 100 -> 95 -> 95 -> 100,
+        # then a 3% loss only on the last close.
+        sample = m.evidence([100,95,95,100,101,99,97,80], [10,0,0,-10,0,0,0,0],3,0)
+        self.assertEqual(sample["all"]["n"],2)
+        self.assertEqual(sample["long"]["hits"],{"3":1,"5":1,"10":0})
+        self.assertEqual(sample["short"]["hits"],{"3":1,"5":0,"10":0})
+        self.assertEqual(sample["flat"]["n"],0)
+        self.assertEqual(sample["all"]["hits"],{"3":2,"5":1,"10":0})
 
     def test_calendar_guards(self):
         now = datetime(2026,12,18,tzinfo=timezone.utc)

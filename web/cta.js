@@ -4,12 +4,12 @@
   const data = window.SEMIS?.cta;
   const names = {SPX:'标普 500', NDX:'纳斯达克 100', RUT:'罗素 2000', SOX:'费城半导体'};
   const states = {long:'偏多', flat:'中性', short:'偏空'};
-  if (data?.version !== 2 || !data.days?.length || !Object.keys(names).every(k => data.tickers?.[k])) {
+  if (data?.version !== 3 || !data.days?.length || !Object.keys(names).every(k => data.tickers?.[k])) {
     $('notice').textContent = '暂时没有可用的完整指数数据。';
     return;
   }
   const {days, tickers, rankDays, neutral} = data;
-  let code = 'SPX', horizon = '21', range = '260';
+  let code = 'SPX', horizon = '5', basis = 'trend', range = '260';
   const number = (x, digits=1) => x == null ? '—' :
     x.toLocaleString('en-US', {minimumFractionDigits:digits, maximumFractionDigits:digits});
   function signed(x, digits=1, unit='%') {
@@ -28,29 +28,44 @@
       window.SEMIS.market?.date > data.date || Date.now() - Date.parse(data.date) > 6*86400000) {
     $('notice').textContent = '最新一期行情可能未齐，以下保留 '+data.date+' 的完整快照。';
   } else $('notice').hidden = true;
+  const score = x => signed(x,1,'');
   $('markets').innerHTML = Object.entries(names).map(([k,name]) => {
     const r = tickers[k];
     return `<button data-code="${k}"><span><b>${k}</b>${name}</span>
       <span><strong>${number(r.price,2)}</strong><em class="${tone(r.change)}">${signed(r.change,2)}</em></span>
-      <span>模型净仓位<b>${signed(r.net)}</b></span></button>`;
+      <span>趋势强度<b class="${r.direction}">${states[r.direction]} ${score(r.trend.at(-1))}</b></span></button>`;
   }).join('');
 
   function overview(r) {
-    $('position').innerHTML = `<div class="between"><h2>${code} · 模型净仓位</h2>
-      <b class="badge ${r.regime}">${states[r.regime]}</b></div>
-      <strong>${signed(r.net)}</strong>
-      ${meter(r.net)}<div class="between"><span>空 −100%</span><span>0</span><span>多 +100%</span></div>
-      <div class="metrics"><div>近 5 日变化<b>${signed(r.week,1,'')}<small> 个百分点</small></b></div>
-      <div>${rankDays} 日仓位分位<b>${number(r.rank)}%</b></div>
-      <div>年化波动率<b>${number(r.vol)}%</b></div><div>风险缩放 · 目标 ${data.target}%<b>${r.scale == null ? '—' : number(r.scale,2)+'×'}</b></div></div>`;
-    $('legs').innerHTML = '<div class="leg captions"><span>周期 / 均线（日）</span><span>趋势信号</span><span>持仓策略</span><span>净仓贡献</span></div>' +
-      r.signals.map((s,i) => `<div class="leg">
-        <div><b>${['短期','中期','长期'][i]}</b><small>${s.pairs.map(pair=>pair.join('/')).join(' · ')}</small></div>
-        <div class="signal"><b class="${tone(s.signal)}">${s.signal > .05 ? '多' : s.signal < -.05 ? '空' : '平'} ${number(Math.abs(s.signal))}</b>${meter(s.signal)}</div>
-        <b>${s.active} <small>/ 4</small></b><b class="${tone(s.contribution)}">${signed(s.contribution)}</b>
-      </div>`).join('');
+    const trend = r.trend.at(-1);
+    $('lastPrice').innerHTML = `收盘 <b>${number(r.price,2)}</b> <em class="${tone(r.change)}">${signed(r.change,2)}</em>`;
+    $('position').innerHTML = `<div class="between"><h2>${code} · 趋势强度</h2>
+      <b class="badge ${r.direction}">${states[r.direction]}</b></div>
+      <strong>${score(trend)}</strong>
+      ${meter(trend)}<div class="between"><span>空 −100</span><span>0</span><span>多 +100</span></div>
+      <div class="metrics"><div>模拟净仓位<b>${signed(r.net)}</b></div>
+      <div>5 日仓位变化<b>${score(r.week)}<small> 个百分点</small></b></div>
+      <div>年化波动率<b>${number(r.vol)}%</b></div><div>风险缩放<b>${r.scale == null ? '—' : number(r.scale,2)+'×'}</b></div></div>`;
+    $('legs').innerHTML = '<div class="leg captions"><span>周期</span><span>趋势强度</span><span>简单均线</span><span>收盘偏离</span></div>' +
+      r.signals.map((s,i) => {
+        const ma = r.averages[i];
+        return `<div class="leg">
+          <div><b>${['短期','中期','长期'][i]}</b><small>${ma.days} 日线</small></div>
+          <div class="signal"><b class="${tone(s.signal)}">${s.signal > .05 ? '多' : s.signal < -.05 ? '空' : '平'} ${number(Math.abs(s.signal))}</b>${meter(s.signal)}</div>
+          <b>${number(ma.value,2)}</b><b class="${tone(ma.gap)}">${signed(ma.gap,2)}</b>
+        </div>`;
+      }).join('');
+    const count = r.averages.filter(ma=>ma.gap<0).length;
+    const above = r.averages.filter(ma=>ma.gap>0).length;
+    const relative = count === 3 ? '低于全部三条均线' : above === 3 ? '高于全部三条均线' :
+      `高于 ${above} 条、低于 ${count} 条均线`;
     const held = r.signals.reduce((n,s) => n+s.active,0);
-    $('reading').textContent = `每个周期用两组指数移动均线判断方向，分成四种止损设置。当前 12 个策略中有 ${held} 个持仓，净仓贡献已计入风险缩放。`;
+    $('reading').textContent = `收盘价${relative}。趋势分由三组周期信号等权合成，简单均线只作价格参照。`;
+    $('sizing').innerHTML = `<div class="head"><h3>模拟仓位拆分</h3>
+      <span>${held} / 12 份持仓 · ${rankDays} 日仓位分位 ${number(r.rank)}%</span></div>` +
+      r.signals.map((s,i)=>`<div class="allocation"><b>${['短期','中期','长期'][i]}</b>
+        <span>EMA ${s.pairs.map(pair=>pair.join('/')).join('、')}</span>
+        <span>持仓 ${s.active}/4</span><span>贡献 <b class="${tone(s.contribution)}">${signed(s.contribution)}</b></span></div>`).join('');
     $('pressure').innerHTML = ['sell','cover'].map(side => {
       const sell = side === 'sell', triggers = r.stops[side];
       const values = [...new Set(triggers.map(x=>x.price))].sort((a,b)=>a-b);
@@ -66,14 +81,23 @@
   }
 
   const band = p => `${signed(p.low,1,'')} 至 ${signed(p.high,1,'')}`;
+  function action(current, next) {
+    if (Math.abs(next-current) < .05) return '基本不变';
+    if (current < 0 && next > 0) return '空转多';
+    if (current > 0 && next < 0) return '多转空';
+    if (next > current) return current < 0 ? '回补空头' : '增加多头';
+    return current > 0 ? '减持多头' : '增加空头';
+  }
+
   function scenarios(r) {
-    $('paths').innerHTML = `<div class="pathHeader"><span>时间</span><span>上涨 +1σ</span><span>横盘</span><span>下跌 −1σ</span></div>` +
+    $('paths').innerHTML = `<div class="pathHeader"><span>模拟期限</span><span>上涨 +1σ</span><span>横盘</span><span>下跌 −1σ</span></div>` +
       ['5','21'].map(h => `<div class="pathRow"><h3>${h==='5'?'一周':'一个月'}<small>${h} 个交易日</small></h3>${r.scenarios[h].standard.map(p =>
-        `<div class="case"><div>${number(p.price,0)} <span>${signed(p.move)}</span></div>
-          <strong class="${tone(p.delta)}">${signed(p.delta,1,'')}</strong>
-          <small class="scenario-band">${band(p)}</small><small>净仓 ${signed(p.exposure)}</small></div>`
+        `<div class="case ${tone(p.delta)}"><div>${number(p.price,0)} <span>${signed(p.move)}</span></div>
+          <strong>${score(p.delta)}</strong><b>${action(r.net,p.exposure)}</b>
+          <small>净仓 ${signed(p.exposure)}</small>
+          <small class="scenario-band">${band(p)}</small></div>`
       ).join('')}</div>`).join('');
-    $('pathNote').textContent = `±1σ 表示该期限的一倍波动幅度。用波动率相近的历史走势模拟 ${r.scenarios['5'].n} 条路径，固定期末涨跌幅，逐日重算仓位。区间表示仓位变化的第 25 至 75 分位，不是价格预测。`;
+    $('pathNote').textContent = `±1σ 为该期限的一倍波动幅度。每格底行是净仓变化的 25 至 75 分位区间。每条路径逐日重算仓位，指数即使收平也可能触发调仓。`;
     project();
   }
 
@@ -88,19 +112,40 @@
   }
 
   function compare() {
-    const r = tickers[code], sample = r.samples[horizon];
+    const r = tickers[code], byTrend = basis === 'trend';
+    const sample = (byTrend ? r.trendSamples : r.samples)[horizon];
+    const group = byTrend ? r.direction : r.regime;
+    const label = byTrend ? '趋势' : '仓位';
+    active('basis','basis',basis);
     active('horizons','h',horizon);
-    $('evidence').innerHTML = `<div class="stat captions"><span>期初仓位</span><span>样本数</span><span>上涨比例</span><span>涨跌中位数</span></div>` +
-      ['long','flat','short','all'].map(k => {
-        const s = sample[k], current = k === r.regime;
-        return `<div class="stat${current?' current':''}"><b>${states[k] || '全部'}${current?' · 当前':''}</b>
+    const keys = ['long','flat','short','all'];
+    const rate = (s, p) => s.n ? number(100*s.hits[p]/s.n)+'%' : '—';
+    const current = sample[group];
+    $('riskText').innerHTML = `当前${label}<b>${states[group]}</b>。` + (current.n ?
+      `历史同组 ${current.n} 段中，<b>${current.hits[5]} 段</b>在随后 ${horizon} 个交易日内曾较期初下跌至少 5%，占 <b>${rate(current,5)}</b>。` :
+      '历史上暂无完整的同组区间。');
+    $('risks').innerHTML = `<table><thead><tr><th><span>期初</span>${label}</th><th>样本</th>
+      ${[3,5,10].map(p=>`<th>跌幅 ≥ ${p}%</th>`).join('')}</tr></thead><tbody>` +
+      keys.map(k => {
+        const s = sample[k];
+        return `<tr class="${group===k?'current':''}"><th scope="row">${states[k] || '全部'}${group===k?'<small>当前</small>':''}</th>
+          <td>${s.n}</td>${[3,5,10].map(p => `<td><div class="frequency">
+            <i style="width:${s.n ? 100*s.hits[p]/s.n : 0}%"></i><b>${rate(s,p)}</b>
+            <small>${s.n ? s.hits[p]+' 次' : ''}</small></div></td>`).join('')}</tr>`;
+      }).join('') + '</tbody></table>';
+    $('evidence').innerHTML = `<div class="stat captions"><span>期初${label}</span><span>样本数</span><span>上涨比例</span><span>涨跌中位数</span></div>` +
+      keys.map(k => {
+        const s = sample[k];
+        return `<div class="stat${group===k?' current':''}"><b>${states[k] || '全部'}${group===k?' · 当前':''}</b>
           <span>${s.n}</span><span>${s.win == null ? '—' : number(s.win)+'%'}</span><span>${signed(s.median,2)}</span></div>`;
       }).join('');
-    const {n,spread,offsets} = sample[r.regime];
+    const {n,spread,offsets} = current;
     $('stability').textContent = spread ?
-      `将抽样起点逐日平移，${offsets} 组结果中，${states[r.regime]}组与全样本的上涨比例之差为 ${signed(spread[0],1,'')} 至 ${signed(spread[1],1,'')} 个百分点。${spread[0]<0 && spread[1]>0?'换个起点，结论就可能反转。':''}` :
+      `将抽样起点逐日平移，${offsets} 组结果中，${states[group]}组与全样本的期末上涨比例之差为 ${score(spread[0])} 至 ${score(spread[1])} 个百分点。${spread[0]<0 && spread[1]>0?'换个起点，结论就可能反转。':''}` :
       '当前方向暂无可供对照的完整样本。';
-    $('sampleNote').textContent = `${days[0]} 至 ${data.date}，以 ${data.anchor} 为锚点，每 ${horizon} 个交易日取一次信号，统计随后 ${horizon} 日指数涨跌。仅计完整、不重叠区间。${n<30?'当前分组不足 30 个样本，结果容易受个别时段影响。':''}历史上涨比例不能当作预测概率或策略胜率。`;
+    const start = days[days.indexOf(data.anchor) % Number(horizon)];
+    const end = days[days.indexOf(start) + sample.all.n * Number(horizon)];
+    $('sampleNote').textContent = `${start} 至 ${end}，每 ${horizon} 个交易日取一个完整区间。以期初收盘为基准，期间最低收盘触及各档即计一次，同一区间可计入多档。${n<30?'同组样本不足 30 段。':''}历史频率不代表未来概率。`;
   }
 
   const plot = window.echarts?.init($('history'));
@@ -131,12 +176,12 @@
     const label = {fontSize:11, color:'#526984', hideOverlap:true};
     plot.setOption({
       animation:false, color:['#173e71','#be8324'],
-      legend:{top:5, itemWidth:18, textStyle:{color:'#38516e'}, selectedMode:false},
+      legend:{top:5,itemWidth:13,itemGap:10,textStyle:{color:'#38516e',fontSize:11}},
       tooltip:{trigger:'axis', confine:true, renderMode:'richText', axisPointer:{type:'line'}},
       grid:{top:48,left:6,right:6,bottom:65,containLabel:true},
       xAxis:{type:'category', boundaryGap:false, data:days, axisLabel:{...label,formatter:v=>v.slice(2).replaceAll('-','/')}, axisTick:{show:false}, axisLine:{onZero:false,lineStyle:{color:'#d5deea'}}},
       yAxis:[
-        {type:'value', min:-100,max:100,interval:50,axisLabel:{...label,formatter:'{value}%'},splitLine:{lineStyle:{color:'#e3ebf1'}}},
+        {type:'value', min:-100,max:100,interval:50,axisLabel:label,splitLine:{lineStyle:{color:'#e3ebf1'}}},
         {type:'value',scale:true,axisLabel:label,splitLine:{show:false}}
       ],
       dataZoom:[{...zoom,type:'inside',zoomOnMouseWheel:true,preventDefaultMouseMove:false},
@@ -145,13 +190,14 @@
           handleSize:'100%',handleStyle:{color:'#fff',borderColor:'#628cc1',borderWidth:1.3},
           fillerColor:'rgba(48,105,192,.16)'}],
       series:[
-        {...lines,name:'模型净仓位',data:r.exposure,tooltip:{valueFormatter:v=>signed(v)},
+        {...lines,name:'趋势强度',data:r.trend,tooltip:{valueFormatter:score},
           markArea:{silent:true,data:[
             [{yAxis:0,itemStyle:{color:'#1186720a'}},{yAxis:100}],
             [{yAxis:-100,itemStyle:{color:'#cf433c0a'}},{yAxis:0}]
           ]},
           markLine:{silent:true,symbol:'none',label:{show:false},lineStyle:{color:'#8293aa',type:'dashed'},data:[{yAxis:0}]}},
-        {...lines,name:code+' 相对走势',yAxisIndex:1,data:r.performance.map(x => 100*x/base),lineStyle:{width:1.6},tooltip:{valueFormatter:v=>number(v,2)}}
+        {...lines,name:'模拟净仓',data:r.exposure,lineStyle:{color:'#249688',width:1.6,type:'dashed'},itemStyle:{color:'#249688'},tooltip:{valueFormatter:v=>signed(v)}},
+        {...lines,name:code+' 指数',itemStyle:{color:'#be8324'},yAxisIndex:1,data:r.performance.map(x => 100*x/base),lineStyle:{width:1.6},tooltip:{valueFormatter:v=>number(v,2)}}
       ]
     }, true);
     view(start,end);
@@ -268,11 +314,12 @@
   };
   institutions();
 
-  $('method').innerHTML = `<p><b>趋势</b>　每个周期取两组快慢指数移动均线。将快慢线的相对偏离除以日波动率及该组均线在随机游走下的理论波动倍数，经 tanh 映射到 −1 至 +1 后取平均。表中信号放大 100 倍。</p>
+  $('method').innerHTML = `<p><b>趋势</b>　每个周期取两组快慢指数移动均线。将快慢线的相对偏离除以日波动率及该组均线在随机游走下的理论波动倍数，经 tanh 映射到 −1 至 +1 后取平均。短、中、长周期等权平均后乘以 100，得到 −100 到 +100 的趋势分。达到 +${neutral} 分为偏多，低至 −${neutral} 分为偏空，其间为中性。趋势分已按波动归一化，不受止损和仓位缩放影响。</p>
+    <p><b>均线</b>　50、120、200 日简单均线取最近相应交易日的收盘价平均值。偏离为收盘价除以均线再减一。它们提供价格参照，趋势分由上面的指数移动均线计算。</p>
     <p><b>仓位</b>　每种周期分成四份，三份设移动止损，一份只跟随趋势。12 份等权，空仓贡献为零。信号乘以风险缩放后合成净仓位，≥ +${neutral}% 为偏多，≤ −${neutral}% 为偏空，其余为中性。分位按近 ${rankDays} 日并列平均排名，换算至 0% 到 100%。</p>
     <p><b>止损</b>　以收盘价乘以 exp(±k × 5 日波动率) 设置止损，k 取 1、1.5、2。多头止损只上移，空头止损只下移。收盘触及前一日止损线后平仓，同方向需突破此前 10 日收盘极值才重新入场。持仓时信号反向则直接换向。</p>
     <p><b>波动</b>　日简单收益率平方按 ${data.decay} 衰减系数加权，乘 252 后开方得到年化波动率。风险缩放为 ${data.target}% 除以年化波动率，最高 1 倍。N 日波动率为年化值乘以 √(N / 252)。</p>
-    <p><b>情景</b>　选取起点波动率接近当前的非重叠历史区间，去除对数收益趋势，按波动率缩放，再叠加指定的累计涨跌幅。每条路径逐日重算趋势、止损与风险，期末净仓减当前净仓即为调仓幅度。由 −20% 变为 −30% 记作 −10 个百分点。</p>
+    <p><b>情景</b>　选取起点波动率接近当前的非重叠历史区间，去除对数收益趋势，按波动率缩放，再叠加指定的累计涨跌幅。每条路径逐日重算趋势、止损与风险，期末净仓减当前净仓即为调仓幅度。每个期限最多采用 40 条历史路径。由 −20% 变为 −30% 记作 −10 个百分点。</p>
     <p><b>公开持仓</b>　CFTC 的 E-mini 杠杆基金多头减空头，再除以合约总未平仓量。分位使用最近 156 期。相关系数比较相邻持仓日之间该占比和模型净仓位的变化，按共同日期计算 Pearson 相关，间隔超过 10 天跳过。仅用于事后对照。</p>`;
 
   function select() {
@@ -291,6 +338,9 @@
   };
   $('ranges').onclick = e => {
     if (e.target.dataset.range) { range = e.target.dataset.range; historyPlot(); }
+  };
+  $('basis').onclick = e => {
+    if (e.target.dataset.basis) { basis = e.target.dataset.basis; compare(); }
   };
   $('horizons').onclick = e => {
     if (e.target.dataset.h) { horizon = e.target.dataset.h; compare(); }

@@ -184,7 +184,7 @@ def restore(source, publishing=False):
             seed, current = local.get("cta", {}), data.get("cta", {})
             if seed.get("version", 1) > current.get("version", 1):
                 data = {**data, "cta": seed}
-            if publishing and source in ("site", "semis") and seed.get("version") == 2:
+            if publishing and source in ("site", "semis") and seed.get("version") == 3:
                 check_cta(data["cta"])
         print(name, stamp(name, data))
         save(name, data)
@@ -195,17 +195,32 @@ def restore(source, publishing=False):
 def check_cta(model):
     """Do not publish a mixed model, incomplete chart or invalid scenario."""
     days = model["days"]
-    if model["version"] != 2 or days[-1] != model["date"] or days != sorted(set(days)):
+    if model["version"] != 3 or days[-1] != model["date"] or days != sorted(set(days)):
         raise ValueError("Invalid CTA history")
     for key in ("SPX", "NDX", "RUT", "SOX"):
         row = model["tickers"][key]
         if (len(row["exposure"]) != len(days) or len(row["performance"]) != len(days)
                 or row["net"] != row["exposure"][-1] or len(row["signals"]) != 3
-                or not all(-100 <= x <= 100 for x in row["exposure"])):
+                or len(row["trend"]) != len(days)
+                or abs(row["trend"][-1] - sum(s["signal"] for s in row["signals"])/3) > .001
+                or not all(-100 <= x <= 100 for field in ("trend","exposure") for x in row[field])
+                or [ma["days"] for ma in row["averages"]] != [50,120,200]
+                or any(not ma["value"] > 0 for ma in row["averages"])):
             raise ValueError(f"Invalid CTA series for {key}")
         if key in model["reference"].get("tff", {}) and not row.get("comparison"):
             raise ValueError(f"Missing CTA comparison for {key}")
         for horizon in ("5", "21"):
+            h = int(horizon)
+            expected = len(range(days.index(model["anchor"]) % h, len(days)-h, h))
+            for kind in ("samples", "trendSamples"):
+                sample = row[kind][horizon]
+                groups = [sample[k] for k in ("long","flat","short")]
+                if (sample["all"]["n"] != expected or sum(g["n"] for g in groups) != expected
+                        or any(not (0 <= g["hits"]["10"] <= g["hits"]["5"] <= g["hits"]["3"] <= g["n"])
+                               for g in groups)
+                        or any(sum(g["hits"][p] for g in groups) != sample["all"]["hits"][p]
+                               for p in ("3","5","10"))):
+                    raise ValueError(f"Invalid CTA risk counts for {key}")
             block = row["scenarios"][horizon]
             if (len(block["custom"]) != 41 or len(block["standard"]) != 3
                     or block["custom"][20] != block["standard"][1]
