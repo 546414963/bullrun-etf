@@ -50,13 +50,38 @@ class BuybacksTest(unittest.TestCase):
         page = """CASH FLOWS - USD ($) $ in Millions 12 Months Ended Sep. 27, 2026 Sep. 28, 2025
             Repurchases and retirements of common stock (7,817) (8,791)
             Payments of tax withholdings related to vesting of share-based awards (1,134) (1,115)
-            $19.6 billion remained authorized for repurchase under our stock repurchase program"""
+            At September 27, 2026, $19.6 billion remained authorized for repurchase under our stock repurchase program"""
         rows = b.qualcomm("2026Q4", "url", page)
         self.assertEqual(rows["2026Q4"]["balance"], 19600)
         self.assertNotIn("balance", rows["2025Q4"])
         self.assertEqual(rows["2025Q4"]["buy"], 8791)
         rows["2026Q3"] = dict(buy=6806, tax=888)
         self.assertEqual(b.quarters("QCOM", rows)["2026Q4"]["buy"], 1011)
+
+    def test_balance_uses_matching_date_and_never_adds_new_authority(self):
+        text = """As of September 26, 2026, $9.2 billion remained available for future stock repurchases.
+            Today we authorized a $36 billion increase in the stock repurchase program.
+            As of December 17, 2026, we had approximately $52,000 million in remaining share repurchase authorization."""
+        self.assertEqual(b.dated_balance(text,"2026-09-26"),9200)
+        self.assertEqual(b.dated_balance(text,"2026-12-17"),52000)
+        self.assertIsNone(b.dated_balance(text,"2026-12-03"))
+        self.assertEqual(b.dated_balance(text.replace("9.2","0"),"2026-09-26"),0)
+        with self.assertRaises(ValueError):
+            b.dated_balance(text+text.replace("9.2","10"),"2026-09-26")
+
+    def test_amd_late_filing_and_reuse(self):
+        url = b.IR["AMD"] + "/financial-information/sec-filings/content/0000002488-26-000191/amd-20260926.htm"
+        page = f'<a href="{url}">10-Q</a>'
+        row = dict(end="2026-09-26",url="earnings",buy=0)
+        b.amd_balance("",row,self.fail)
+        self.assertNotIn("balance",row)
+        with self.assertRaises(ValueError):
+            b.amd_balance(page,row,lambda u: "The approved limit is $14 billion.")
+        with self.assertRaises(ValueError):
+            b.amd_balance(page.replace(b.IR["AMD"],"https://example.com"),row,self.fail)
+        b.amd_balance(page,row,lambda u: "As of September 26, 2026, $ <span>9.2</span> billion remained available for future stock repurchases.")
+        self.assertEqual((row["url"],row["balanceUrl"],row["balance"]),("earnings",url,9200))
+        b.amd_balance(page,row,self.fail)
 
     def test_missing_korean_cash_not_zero(self):
         text = ("millions KRW Fiscal Quarter Q3 2026 Q2 2026 Q1 2026 Period Ending "

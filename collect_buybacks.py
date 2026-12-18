@@ -79,6 +79,35 @@ def iso(s):
     return datetime.strptime(s, "%B %d, %Y").date().isoformat()
 
 
+def dated_balance(text, end):
+    """Read only explicit unused authority tied to this quarter's closing date."""
+    pattern = (r"(?:as of|at) (" + LONG_DATE + r"),?\s+(?:(?:we|the company) had )?"
+               r"(?:approximately )?\$\s*([\d,]+(?:\.\d+)?) (million|billion) "
+               r"(?:remain(?:ed|s)? available for future (?:stock|share) repurchases|"
+               r"remained authorized for repurchase under our stock repurchase|"
+               r"in remaining (?:share|stock) repurchase authorization)")
+    amounts = {float(Decimal(n.replace(",", "")) * (1000 if unit.lower() == "billion" else 1))
+               for day,n,unit in re.findall(pattern, text, re.I) if iso(day) == end}
+    if len(amounts) > 1:
+        raise ValueError("conflicting repurchase balances")
+    return next(iter(amounts), None)
+
+
+def amd_balance(index_page, row, get):
+    """The earnings release and its linked 10-Q/10-K can arrive on different days."""
+    stamp = row["end"].replace("-", "")
+    match = re.search(r'href="([^"]+/sec-filings/content/[\d-]+/amd-' + stamp + r'\.htm)"', index_page)
+    if not match:
+        return
+    url = link("AMD", match[1])
+    if row.get("balanceUrl") == url:
+        return
+    amount = dated_balance(plain(get(url)), row["end"])
+    if amount is None:
+        raise ValueError("AMD filing missing closing balance")
+    row.update(balance=amount, balanceUrl=url)
+
+
 def parse_release(symbol, key, url, page):
     text = plain(page)
     before, _, statement = text.partition("STATEMENTS OF CASH FLOWS")
@@ -122,7 +151,10 @@ def parse_release(symbol, key, url, page):
     balance = re.search(r"\$([\d.]+) billion remaining under its share repurchase authorization", before, re.I)
     if add:
         row["increase"] = int(Decimal(add[1])*1000)
-    if balance:
+    explicit = dated_balance(before, end)
+    if explicit is not None:
+        row["balance"] = explicit
+    elif balance and symbol == "NVDA":
         row["balance"] = int(Decimal(balance[1])*1000)
     return row
 
@@ -146,9 +178,9 @@ def qualcomm(key, url, page):
         if int(end[:4]) + int(period.endswith("Q1")) != int(period[:4]):
             raise ValueError("Qualcomm fiscal year mismatch")
         result[period] = dict(end=end, url=url, buy=buy[i], tax=tax[i])
-    balance = re.search(r"\$([\d.]+) billion remained authorized for repurchase under our stock repurchase", text)
-    if balance:
-        result[key]["balance"] = int(Decimal(balance[1])*1000)
+    balance = dated_balance(text, result[key]["end"])
+    if balance is not None:
+        result[key]["balance"] = balance
     return result
 
 
@@ -217,7 +249,7 @@ def announcements(symbol, page, old):
     return sorted(signals.values(), key=lambda x: x["date"], reverse=True)[:20]
 
 
-def refresh_cash(symbol, old, get):
+def refresh_cash(symbol, old, get, index_page=None):
     raw = {}
     for key, saved in old.items():
         row = saved.copy()
@@ -229,7 +261,9 @@ def refresh_cash(symbol, old, get):
             if key not in raw or row["buy"] is not None:
                 raw[key] = row
     else:
-        index = reports(symbol, get(IR[symbol] + (AMD_REPORTS if symbol == "AMD" else REPORTS)))
+        if index_page is None:
+            index_page = get(IR[symbol] + (AMD_REPORTS if symbol == "AMD" else REPORTS))
+        index = reports(symbol, index_page)
         if symbol == "QCOM":
             # The Q1 investor index links to the SEC viewer instead of an HTML report.
             raw.setdefault("2026Q1", dict(end="2025-12-28", buy=2650, tax=280, url=QCOM_Q1))
@@ -264,13 +298,20 @@ def refresh(old, now, get):
         previous = old.get(symbol, {})
         item = dict(previous, failed=[])
         try:
-            raw = refresh_cash(symbol, previous.get("rows", {}), get)
+            index = get(IR[symbol] + AMD_REPORTS) if symbol == "AMD" else None
+            raw = refresh_cash(symbol, previous.get("rows", {}), get, index)
             rows = quarters(symbol, raw)
             last = rows[max(rows)]
             if last["end"] > now.date().isoformat():
                 raise ValueError("future quarter")
             if symbol != "SK" and last["buy"] is None:
                 raise ValueError("missing previous cumulative report")
+            if symbol == "AMD":
+                try:
+                    amd_balance(index, last, get)
+                except Exception as exc:
+                    print("buybacks balance", symbol, type(exc).__name__)
+                    item["failed"].append("余额")
             item.update(rows=rows, checked=now.isoformat(timespec="seconds"))
         except Exception as exc:
             print("buybacks", symbol, type(exc).__name__, str(exc)[:90])
