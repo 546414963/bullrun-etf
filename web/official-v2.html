@@ -7,17 +7,17 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
 <meta name="robots" content="index,follow">
-<title>官军资金监控 V2.0 | CycWatch</title>
+<title>官军资金监控 V2.1 | CycWatch</title>
 <link rel="stylesheet" href="nav.css?v=2">
 <link rel="stylesheet" href="dashboard.css?v=2">
 <link rel="stylesheet" href="broad.css?v=1">
-<link rel="stylesheet" href="pulse.css?v=1">
+<link rel="stylesheet" href="pulse.css?v=2.1">
 </head>
 <body class="broad pulse">
 <main class="wrap">
   <header>
-    <h1>官军资金监控 V2.0</h1>
-    <p>10 只重点 ETF · 每 5 分钟成交额与历史同时段对比 · 收盘后更新</p>
+    <h1>官军资金监控 V2.1</h1>
+    <p>10 只重点 ETF · 对照历史同时段与前 5 分钟成交额 · 收盘后更新</p>
   </header>
   <nav class="tabs" aria-label="宽基指数分类"></nav>
   <p id="loading">正在加载分时记录…</p>
@@ -32,9 +32,10 @@
           <small id="source"></small>
         </div>
         <div class="threshold">
-          <label for="mode">异常阈值</label>
+          <label for="mode">识别规则</label>
           <select id="mode">
-            <option value="1">自适应 · P99.5</option>
+            <option value="dual">V2.1 · 双条件 + 持续追踪</option>
+            <option value="1">V2.0 · 仅历史 P99.5</option>
             <option value="0">灵敏 · P99</option>
             <option value="2">严格 · P99.9</option>
             <option value="fixed">固定倍数</option>
@@ -42,12 +43,13 @@
           <label id="custom" hidden><input type="number" step="any" min="1" max="1000" value="10" id="multiple" aria-label="异常放量倍数"> 倍</label>
         </div>
       </div>
+      <p class="table-note" id="ruleNote"></p>
       <div id="metrics"></div>
     </section>
     <section class="panel">
       <div class="bar">
         <h2>分时放量分布</h2>
-        <div class="legend"><span>放量上涨</span><span>放量下跌</span><span>放量持平</span><span>未触发</span></div>
+        <div class="legend"><span>放量上涨</span><span>放量下跌</span><span>放量持平</span><span>未触发</span><span id="syncLegend">同向共振</span></div>
       </div>
       <p class="table-note">选择任意格子查看该时段。红绿方向按价格涨跌划分，不能确认买方或卖方身份。</p>
       <div class="heat-scroll"><div id="heat"></div></div>
@@ -59,12 +61,19 @@
       <div id="tape" role="img" aria-label="所选 ETF 分时价格和每五分钟成交额"></div>
     </section>
     <section class="panel">
-      <div class="bar"><h2>异常明细 <small id="hitCount"></small></h2><small>按时段排列 · 金额单位为亿元</small></div>
+      <div class="bar">
+        <h2>分时明细</h2>
+        <div class="switch" id="detailTabs" role="group" aria-label="筛选分时明细">
+          <button type="button" id="hitCount" aria-pressed="true">异常</button>
+          <button type="button" id="watchCount" aria-pressed="false">观察</button>
+        </div>
+      </div>
+      <p class="table-note" id="detailNote"></p>
       <div class="tbl-scroll"><table data-responsive-cards aria-label="放量明细">
-        <thead><tr><th>基金 / 时段</th><th>价格变化</th><th>成交额</th><th>历史中位数</th><th>放量倍数</th><th>触发阈值</th><th>原版当日净申购</th></tr></thead>
+        <thead><tr><th>基金 / 时段</th><th>信号</th><th>涨跌幅</th><th>成交额</th><th>历史倍数</th><th>环比倍数</th><th>当日净申购</th></tr></thead>
         <tbody id="hits"></tbody>
       </table></div>
-      <p class="table-note" id="noHits" hidden>该日没有达到所选阈值的时段。</p>
+      <p class="table-note" id="noHits" hidden></p>
     </section>
     <section class="panel">
       <div class="bar"><h2>每日异常次数与原版净申购</h2><small id="span"></small></div>
@@ -73,27 +82,29 @@
       <p class="table-note">点击日期回看分时。原版按当日份额变化估算净申购，分时成交包含买卖双方，两个金额不能相加。</p>
     </section>
     <section class="panel">
-      <div class="bar"><h2>阈值对照</h2><small>点选一行切换监控规则</small></div>
+      <div class="bar"><h2>识别规则对照</h2><small>点选一行切换监控规则</small></div>
       <div class="tbl-scroll"><table data-responsive-cards aria-label="不同阈值触发统计">
-        <thead><tr><th>规则</th><th>异常次数</th><th>触发天数</th><th>同步时段</th><th>尾盘占比</th><th>与原版同向</th></tr></thead>
+        <thead><tr><th>规则</th><th>异常次数</th><th>触发天数</th><th>共振时段</th><th>尾盘占比</th><th>与原版同向</th></tr></thead>
         <tbody id="compare"></tbody>
       </table></div>
-      <p class="table-note">每只基金每 5 分钟最多计一次。同步为至少两只同时触发，尾盘指最后 30 分钟。同向按单只基金每天的放量上涨成交额与放量下跌成交额之差，与原版净申购比较，剔除任一方为零或缺失的样本。</p>
+      <p class="table-note">每只基金每 5 分钟最多计一次。共振指同一时段至少两只基金异常放量且同涨或同跌，尾盘指最后 30 分钟。与原版同向指单只基金当天放量上涨与放量下跌的成交额之差和净申购同号，剔除任一方为零或缺失的样本。</p>
       <details><summary>计算方法与数据范围</summary>
-        <p>放量倍数 = 本时段成交额 ÷ 该基金前 20 个交易日同一时段成交额的中位数。首段含开盘集合竞价，午休和 15:00 后成交不计。</p>
-        <p>每只基金每天独立计算阈值。默认取此前 40 个交易日共 1,920 个放量倍数的第 99.5 百分位，选择历史分布中最靠前的 0.5% 作为异常参考。实际触发比例会随行情改变，阈值没有使用当日或之后的数据。</p>
+        <p>历史倍数 = 本段成交额 ÷ 该基金前 20 个交易日同时段成交额的中位数。环比倍数 = 本段成交额 ÷ 前 5 分钟成交额。每只基金每天独立取此前 40 个交易日两组有效倍数的第 99.5 和第 95 百分位作为双条件阈值。</p>
+        <p>V2.1 两项都达标时标为突发。此后只要历史倍数连续达标，即记为持续，累计本轮成交额。历史倍数未达标、上午收盘或当日收盘时结束。仅环比达标是普通放量。V2.0 和其他单条件规则只看历史倍数。</p>
+        <p>09:30–09:35 含开盘集合竞价。早盘和午后首段、前段成交额为零时，环比留空且不参与环比阈值计算。V2.1 在这些时段仅将历史达标列为观察。午休和 15:00 后成交不计。</p>
         <p>放量上涨、放量下跌分别表示达到阈值且该段末价高于、低于上一段末价，首段对比开盘价。方向反映价格变化，不能辨别主动买卖或确认机构交易。同向比例仅用于描述同期关系。</p>
         <p id="method"></p>
       </details>
     </section>
   </div>
 </main>
-<script src="broad-tabs.js?v=1"></script>
+<script src="broad-tabs.js?v=2.1"></script>
 <script src="dashboard-dates.js?v=2"></script>
 <script src="echarts.min.js"></script>
 <script src="data_etf_official.js"></script>
 <script src="data_etf_pulse.js"></script>
-<script src="pulse.js?v=1"></script>
+<script src="pulse-signals.js?v=2.1"></script>
+<script src="pulse.js?v=2.1"></script>
 <script src="nav.js?v=6"></script>
 </body>
 </html>
