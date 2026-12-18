@@ -13,6 +13,7 @@ test('simulate one week of Cloudflare UTC ticks without calling GitHub', async t
   const calls = [];
   t.mock.method(globalThis, 'fetch', async (url, opts) => {
     assert.equal(new URL(url).host, 'api.github.com');
+    assert.equal(opts.redirect,'manual');
     if (!opts.body) return {ok:true,json:async()=>({workflow_runs})};
     const {trigger,clock_id} = JSON.parse(opts.body).inputs;
     calls.push(trigger);
@@ -33,6 +34,19 @@ test('simulate one week of Cloudflare UTC ticks without calling GitHub', async t
   }
   assert.ok(expected.length);
   assert.deepEqual(calls,expected);
+});
+
+test('reject redirects on dispatch and verification without following them', async t => {
+  const vars = {TIMES:[],DISPATCH_TOKEN:'test',PROBE:{minutes:[1,6],id:'probe-42'}};
+  const requests = [];
+  t.mock.method(globalThis,'fetch',async (url,opts) => {
+    requests.push([new URL(url).host,opts.redirect]);
+    return new Response(null,{status:302,headers:{Location:'https://example.invalid'}});
+  });
+  for (const m of [1,6]) {
+    await assert.rejects(clock.scheduled({scheduledTime:m*60000},vars),/Clock dispatch failed/);
+  }
+  assert.deepEqual(requests,[['api.github.com','manual'],['api.github.com','manual']]);
 });
 
 test('replay a missing tick, skip an active run, retry failure and isolate probe', async t => {

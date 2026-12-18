@@ -31,6 +31,9 @@ export default {
 
 async function send(env, trigger, id, verify) {
   if (!env.DISPATCH_TOKEN) throw Error('Missing dispatch credential');
+  // This Workers compatibility date supports manual/follow only. Never forward the
+  // bearer token to a redirect target. Both requests reject 3xx via response.ok.
+  const redirect = 'manual';
   const headers = {
     'User-Agent':'bullrun-clock', Accept:'application/vnd.github+json',
     Authorization:'Bearer '+env.DISPATCH_TOKEN
@@ -38,7 +41,7 @@ async function send(env, trigger, id, verify) {
   if (verify) {
     // Verify the exact scheduled slot, not an unrelated push, retry or configuration check.
     const r = await fetch(endpoint+'/runs?event=workflow_dispatch&per_page=20',
-      {headers,redirect:'error'});
+      {headers,redirect});
     if (!r.ok) throw Error('GitHub run lookup HTTP '+r.status);
     const {workflow_runs} = await r.json();
     if (workflow_runs.some(run => run.display_title === 'clock '+id &&
@@ -46,7 +49,7 @@ async function send(env, trigger, id, verify) {
     console.warn('Missing or failed dispatch', id);
   }
   const r = await fetch(endpoint+'/dispatches', {
-    method:'POST', redirect:'error',
+    method:'POST', redirect,
     headers:{...headers,'Content-Type':'application/json'},
     body:JSON.stringify({ref:'main',inputs:{trigger,clock_id:id}})
   });
