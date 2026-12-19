@@ -55,6 +55,18 @@ class BroadTest(unittest.TestCase):
 
 
 class PulseTest(unittest.TestCase):
+    def test_reject_inconsistent_metadata_before_reusing_archive(self):
+        data = archive(daily.PULSE)
+        for key, value in (("lookback", 0), ("calibration", 1), ("days", [])):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                pulse.validate({**data, key: value})
+        codes = list(data["series"])
+        codes[-1] = "000000"
+        official = {"config": {"codes": codes},
+                    "series": {"TOTAL": [{"date": d} for d in data["days"]]}}
+        with self.assertRaisesRegex(ValueError, "基金名单"):
+            pulse.collect(official, data, None)
+
     def test_intraday_session(self):
         ticks = ["0930 1.000 1 300"]
         ticks.extend(f"{t} 1.100 2 {1000+i*500}" for i,t in enumerate(pulse.SLOTS))

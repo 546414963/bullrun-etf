@@ -9,3 +9,12 @@
 
 /data_etf_pulse.js
   Cache-Control: no-cache, must-revalidate
+
+/data_etf_futures.js
+  Cache-Control: no-cache, must-revalidate
+
+/data_etf_official.js
+  Cache-Control: no-cache, must-revalidate
+
+/data_etf_nasdaq.js
+  Cache-Control: no-cache, must-revalidate

@@ -6,15 +6,16 @@
 <meta http-equiv="X-Content-Type-Options" content="nosniff">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
-<title>CTA 趋势仓位 · CycWatch</title>
-<link rel="stylesheet" href="nav.css">
+<title>CTA 趋势仓位</title>
+<link rel="stylesheet" href="nav.css?v=4">
 <link rel="stylesheet" href="dashboard.css">
-<link rel="stylesheet" href="semis.css">
-<link rel="stylesheet" href="cta.css?v=3">
+<link rel="stylesheet" href="semis.css?v=5">
+<link rel="stylesheet" href="cta.css?v=5">
 <script defer src="echarts.min.js"></script>
 <script defer src="data_semis.js"></script>
-<script defer src="cta.js?v=3"></script>
-<script defer src="nav.js?v=5"></script>
+<script defer src="cta.js?v=5"></script>
+<script defer src="nav.js?v=9"></script>
+<link rel="stylesheet" href="terminal.css?v=2">
 </head>
 <body>
 <main class="wrap">
@@ -33,6 +34,14 @@
 <div id="legs"></div>
 <p id="reading"></p>
 </div>
+</section>
+<section class="panel">
+<div class="head"><h2>趋势、仓位与指数走势</h2>
+<div id="ranges" class="switch" role="group" aria-label="历史区间">
+<button data-range="1">1个月</button><button data-range="3">3个月</button><button data-range="6">6个月</button><button data-range="260">260日</button><button data-range="36">3年</button><button data-range="all">全部</button>
+</div></div>
+<div id="history" role="img" aria-label="趋势强度、模拟净仓位和指数历史走势"></div>
+<div class="head"><span id="span"></span><span>左轴为趋势分和净仓位（%），右轴以最新收盘为 100</span></div>
 </section>
 <section class="panel">
 <div class="head"><h2>调仓情景</h2><span>净仓变化中位数 · 单位为百分点</span></div>
@@ -62,14 +71,6 @@
 <div id="evidence"></div>
 <p class="insight" id="stability"></p>
 </details>
-</section>
-<section class="panel">
-<div class="head"><h2>趋势、仓位与指数走势</h2>
-<div id="ranges" class="switch" role="group" aria-label="历史区间">
-<button data-range="1">1个月</button><button data-range="3">3个月</button><button data-range="6">6个月</button><button data-range="260">260日</button><button data-range="36">3年</button><button data-range="all">全部</button>
-</div></div>
-<div id="history" role="img" aria-label="趋势强度、模拟净仓位和指数历史走势"></div>
-<div class="head"><span id="span"></span><span>左轴为趋势分和净仓位（%），右轴以最新收盘为 100</span></div>
 </section>
 <section class="panel">
 <div class="head"><h2>模型止损与回补</h2><span>按下一交易日收盘价判断</span></div>

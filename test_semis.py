@@ -61,6 +61,7 @@ nvidia-b200,2026-12-14,ON_DEMAND,,8.9,27"""
 
     def test_failure_isolation(self):
         old = c.load(c.PUBLIC)
+        old["gpu"]["2026-12-07"]["B200"] = [8.5, 29, 6.2, 9]
         now = datetime.fromisoformat(old["checked"])
         def retrieve(url):
             if url == c.GPU:
@@ -73,7 +74,8 @@ nvidia-b200,2026-12-14,ON_DEMAND,,8.9,27"""
         self.assertIn("priceNVDA", data["failed"])
         self.assertEqual(data["cta"], old["cta"])
         self.assertIn("priceRUT", data["failed"])
-        self.assertEqual(data["gpu"]["2026-12-07"]["B200"][0], 7)
+        self.assertEqual(data["gpu"]["2026-12-07"]["B200"], [7, 3, 6.2, 9])
+        self.assertEqual(old["gpu"]["2026-12-07"]["B200"], [8.5, 29, 6.2, 9])
         self.assertEqual(len(data["gpu"]), len(old["gpu"]))
         self.assertEqual(data["eps"], old["eps"])
 

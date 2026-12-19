@@ -12,18 +12,22 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cnn_history import prepare_history
+from etf_official import prepare_official
 from etf_broad import validate as validate_broad
 from etf_pulse import validate as validate_pulse
+from futures_archive import validate as validate_futures
 
 BJT = timezone(timedelta(hours=8))
 BROAD = "data_etf_broad"
 PULSE = "data_etf_pulse"
-EXTRA = {BROAD: validate_broad, PULSE: validate_pulse}
+FUTURES = "data_etf_futures"
+EXTRA = {BROAD: validate_broad, PULSE: validate_pulse, FUTURES: validate_futures}
 FILES = {
     "data_etf_official": "ETF_OFFICIAL_CONFIG",
     "data_etf_nasdaq": "ETF_NASDAQ_CONFIG",
     BROAD: "ETF_BROAD",
     PULSE: "ETF_PULSE",
+    FUTURES: "FUTURES_ARCHIVE",
     "data_fear_greed": "CNN_FNG_DATA",
     "data_semis": "SEMIS",
 }
@@ -161,7 +165,10 @@ def published(name):
     ])
     text = raw.decode("utf-8")
     if (name in EXTRA and text.lower().startswith("<!doctype html>")
-            and "<title>恐慌与贪婪指数 | CycWatch</title>" in text):
+            and any(title in text for title in (
+                "<title>恐慌与贪婪指数</title>",
+                "<title>恐慌与贪婪指数 | CycWatch</title>",
+            ))):
         return None
     # Pages serves index.html with HTTP 200 until this new archive's first deployment.
     # Verification still requires the actual JSON, never the local fallback.
@@ -178,7 +185,7 @@ def restore(source, publishing=False):
         live = published(name)
         local = parse(name, Path(f"web/{name}.js").read_text(encoding="utf-8"))
         if live is None:
-            if name not in (SEMIS, BROAD, PULSE) or source != "site":
+            if source != "site" or (name != SEMIS and name not in EXTRA):
                 raise ValueError(f"Missing published archive: {name}")
             data = local
         else:
@@ -188,6 +195,8 @@ def restore(source, publishing=False):
             if stamp(name, incoming) < stamp(name, data):
                 raise ValueError(f"Outdated collection: {name}")
             data = incoming
+        if name == "data_etf_official" and isinstance(data, dict):
+            prepare_official(data)
         if name == CNN and isinstance(data, dict):
             # 静态发布也必须对最新云端存档应用交易日历，不回退快照或发起采集。
             prepare_history(data, seed=local)

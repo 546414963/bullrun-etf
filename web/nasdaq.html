@@ -92,8 +92,10 @@
   @media(max-width:980px){ .grid2{grid-template-columns:1fr;} .fund-table{font-size:11px;} }
   @media(max-width:680px){ .fund-table{font-size:10px;} }
 </style>
-<link rel="stylesheet" href="nav.css?v=2">
+<link rel="stylesheet" href="nav.css?v=4">
 <link rel="stylesheet" href="dashboard.css?v=2">
+<link rel="stylesheet" href="funds.css?v=1">
+<link rel="stylesheet" href="terminal.css?v=2">
 </head>
 <body class="nasdaq">
 <div class="wrap">
@@ -103,12 +105,13 @@
   </header>
 
   <section class="nas-kpis" aria-label="纳指 ETF 汇总">
+    <div>当日净申购 <small>亿元</small><strong id="nasFlow">—</strong></div>
     <div>合计份额 <small>亿份</small><strong id="nasShare">—</strong></div>
     <div>合计规模 <small>亿元</small><strong id="nasScale">—</strong></div>
     <div>前三只规模占比<strong id="nasTop">—</strong></div>
   </section>
 
-  <table class="fund-table" id="fundTable"></table>
+  <table class="fund-table" id="fundTable" data-responsive-cards></table>
   <p class="table-note">净值和溢价率按表中标注日配对，≈ 表示由同日溢价率反推的净值。点击基金行可切换下方曲线。</p>
 
   <div class="panel" style="margin-top:16px;">
@@ -155,7 +158,7 @@
   <div class="panel" style="margin-top:16px;">
     <h2 id="monthlyTitle" class="fold-head"><span class="fold-caret">▾</span>月度份额变化 — <span class="hl">5只合计份额</span></h2>
     <div class="fold-body">
-      <table class="data-table monthly-table" id="monthlyTable"></table>
+      <table class="data-table monthly-table" id="monthlyTable" data-responsive-cards></table>
       <p class="table-note">份额单位为亿份。缺少上期末份额时不算变化，任一交易日缺数据时不汇总该期净申购。</p>
     </div>
   </div>
@@ -165,8 +168,8 @@
 <script src="dashboard-dates.js?v=2"></script>
 <script src="echarts.min.js"></script>
 <script src="data_etf_nasdaq.js?v=7"></script>
-<script src="etf-app.js?v=37"></script>
-<script src="panel-fold.js"></script>
-<script src="nav.js?v=5"></script>
+<script src="etf-app.js?v=39"></script>
+<script src="panel-fold.js?v=2"></script>
+<script src="nav.js?v=9"></script>
 </body>
 </html>

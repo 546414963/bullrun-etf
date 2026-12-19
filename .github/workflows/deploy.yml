@@ -16,9 +16,10 @@ jobs:
       run: ${{ steps.daily.outputs.run }}
       broad: ${{ steps.broad.outcome }}
       pulse: ${{ steps.pulse.outcome }}
+      futures: ${{ steps.futures.outcome }}
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 29
 
     steps:
       - name: Checkout
@@ -72,6 +73,19 @@ jobs:
         continue-on-error: true
         timeout-minutes: 9
         run: python _quick_build.py broad
+
+      - name: Update stock index futures
+        id: futures
+        if: steps.daily.outputs.run == 'true'
+        continue-on-error: true
+        timeout-minutes: 4
+        run: |
+          cp web/data_etf_futures.js "$RUNNER_TEMP/futures-before.js"
+          python futures_archive.py
+
+      - name: Restore the last verified futures archive on failure
+        if: steps.futures.outcome == 'failure'
+        run: cp "$RUNNER_TEMP/futures-before.js" web/data_etf_futures.js
 
       # ============ 端到端验证 ============
       - name: Verify output (data freshness)
@@ -165,6 +179,7 @@ jobs:
         env:
           BROAD_OUTCOME: ${{ steps.broad.outcome }}
           PULSE_OUTCOME: ${{ steps.pulse.outcome }}
+          FUTURES_OUTCOME: ${{ steps.futures.outcome }}
         run: python .github/daily.py validate etf
 
       - uses: actions/upload-artifact@v4
@@ -186,11 +201,11 @@ jobs:
 
   report-collection-failure:
     needs: [collect, publish]
-    if: always() && (needs.collect.outputs.broad == 'failure' || needs.collect.outputs.pulse == 'failure')
+    if: always() && (needs.collect.outputs.broad == 'failure' || needs.collect.outputs.pulse == 'failure' || needs.collect.outputs.futures == 'failure')
     runs-on: ubuntu-latest
     steps:
       - run: |
-          echo "::error::宽基分类 ${{ needs.collect.outputs.broad }}，分时成交 ${{ needs.collect.outputs.pulse }}。未完成的归档将在下个检查时段补采。"
+          echo "::error::宽基分类 ${{ needs.collect.outputs.broad }}，分时成交 ${{ needs.collect.outputs.pulse }}，股指期货 ${{ needs.collect.outputs.futures }}。未完成的归档将在下个检查时段补采。"
           exit 1
 
   site:

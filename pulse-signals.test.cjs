@@ -73,3 +73,10 @@ test('环比分位线性插值，空样本不触发', () => {
   const x={...point(1,10,4),prevLimit:null};
   assert.equal(evaluate({a:[x]}, () => 10, true).events.length,0);
 });
+
+test('缺少基金或基准为零时不能产生无穷大倍数或误报', () => {
+  const row = amount=>({a:[amount],p:[10,10]});
+  const data={days:[0,1,2],series:{a:[row(0),row(0),row(12)]},warmup:2,lookback:2,calibration:1};
+  assert.throws(()=>prepare(data,['b']),/分时记录不完整/);
+  assert.throws(()=>prepare(data,['a']),/分时基准成交额不足/);
+});

@@ -2,7 +2,7 @@
   'use strict';
   const $ = s => document.querySelector(s);
   const model = window.ETF_PULSE, original = window.ETF_OFFICIAL_CONFIG;
-  if (!model || !original || !window.echarts) {
+  if (!model || !original || !window.echarts || !window.DashboardDates || typeof PulseSignals==='undefined') {
     $('#loading').textContent = '分时或净申购数据未加载，请刷新重试。';
     return;
   }
@@ -13,7 +13,7 @@
   const interval = i => (i===0?'09:30':i===24?'13:00':times[i-1])+'–'+times[i];
   const name = c => original.funds[c].name.replace('科创板50','科创50');
   const money = n => n == null ? '—' : (n/1e8).toFixed(n && Math.abs(n)<5e5?4:2);
-  const signed = v => v == null ? '—' : (v>0?'+':'')+v.toFixed(2);
+  const signed = v => v == null ? '—' : (v>0?'+':'')+v.toFixed(v && Math.abs(v)<.005 ? 4 : 2);
   const tone = v => v>0?'positive':v<0?'negative':'flat';
   const pct = (v,n) => n ? (100*v/n).toFixed(1)+'%' : '—';
   const color = dir => dir>0?'#df5146':dir<0?'#129572':'#657da8';
@@ -22,7 +22,13 @@
     flows[c] = Object.fromEntries(original.series[c].map(r => [r.date,r.flow]));
   }
   let day = last, mode='dual', multiple=10, symbol='', slot=0, showingWatch=false, selected;
-  const analysis = PulseSignals.prepare(model, codes);
+  let analysis;
+  try {
+    analysis = PulseSignals.prepare(model, codes);
+  } catch {
+    $('#loading').textContent = '分时基准不完整或基金名单与净申购数据不一致，请刷新重试。';
+    return;
+  }
   const kinds = {start:'突发', continued:'持续', single:'历史达标', ordinary:'普通放量',
     history:'仅历史达标', opening:'首段放量', quiet:'未触发'};
   const timesLabel = value => value == null ? '—' : value.toFixed(2)+'×';
@@ -126,10 +132,13 @@
     $('#symbol').value=c;
     const points=selected.funds[c], r=series[c][day];
     $('#heat .selected')?.classList.remove('selected');
-    $('#heat .picked')?.classList.remove('picked');
+    const previous=$('#heat .picked');
+    if(previous){previous.classList.remove('picked'); previous.tabIndex=-1;}
     const row=$('#heat [data-code="'+c+'"]');
     row.classList.add('selected');
-    row.querySelectorAll('.cells button')[j].classList.add('picked');
+    const picked=row.querySelectorAll('.cells button')[j];
+    picked.classList.add('picked');
+    picked.tabIndex=0;
     readout(points[j]);
     tape.setOption({
       animation:false,grid,tooltip:{trigger:'axis',confine:true,formatter:p=>{
@@ -258,9 +267,16 @@
   $('#next').onclick=()=>renderDay(day+1);
   $('#latest').onclick=()=>renderDay(last);
   $('#mode').onchange=e=>{mode=e.target.value; refresh();};
-  $('#multiple').onchange=e=>{
-    if(e.target.value && e.target.reportValidity()) multiple=+e.target.value;
+  function applyMultiple(){
+    const input=$('#multiple');
+    if(!input.reportValidity() || input.valueAsNumber===multiple) return;
+    multiple=input.valueAsNumber;
     refresh();
+  }
+  $('#multiple').onchange=applyMultiple;
+  $('#multiple').onkeydown=e=>{
+    if(e.key==='Enter') applyMultiple();
+    if(e.key==='Escape') e.target.value=multiple;
   };
   $('#hitCount').onclick=()=>{showingWatch=false; renderDetails();};
   $('#watchCount').onclick=()=>{showingWatch=true; renderDetails();};
@@ -270,10 +286,28 @@
     if (b) readout(selected.funds[b.closest('[data-code]').dataset.code][+b.dataset.slot]);
   };
   $('#heat').onmouseleave=()=>readout(selected.funds[symbol][slot]);
+  $('#heat').onpointercancel=()=>readout(selected.funds[symbol][slot]);
+  $('#heat').onkeydown=e=>{
+    if(!e.target.matches('.cells button'))return;
+    const steps={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]};
+    const step=steps[e.key];
+    if(!step)return;
+    e.preventDefault();
+    const nextCode=codes[codes.indexOf(symbol)+step[0]], nextSlot=slot+step[1];
+    if(!nextCode || !times[nextSlot])return;
+    select(nextCode,nextSlot);
+    $('#heat .picked').focus();
+  };
   $('#heat').onpointermove=e=>{
     if(e.pointerType!=='touch')return;
     const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('.cells button');
     if (b) readout(selected.funds[b.closest('[data-code]').dataset.code][+b.dataset.slot]);
+  };
+  $('#heat').onpointerup=e=>{
+    if(e.pointerType!=='touch')return;
+    const b=document.elementFromPoint(e.clientX,e.clientY)?.closest('.cells button');
+    if(b)select(b.closest('[data-code]').dataset.code,+b.dataset.slot);
+    else readout(selected.funds[symbol][slot]);
   };
   $('#heat').onclick=e=>{
     const b=e.target.closest('[data-slot]');

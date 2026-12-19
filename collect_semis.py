@@ -252,7 +252,7 @@ def preview():
     shutil.copy2(PRIVATE, dest / PRIVATE.name)
     page = dest / "semis.html"
     shutil.copytree(PUBLIC.parent, dest / "public", dirs_exist_ok=True)
-    script = '<script defer src="semis.js"></script>'
+    script = '<script defer src="semis.js'
     page.write_text(page.read_text("utf-8").replace(
         script, '<script defer src="semis-local.js"></script>\n' + script), "utf-8")
 
@@ -308,7 +308,13 @@ def collect(old, now, get=download, local=None):
         elif key == "gpu":
             combined = dict(old.get("gpu", {}))
             for d, chips in rows.items():
-                combined[d] = {**combined.get(d, {}), **chips}
+                # A weekly response may contain only one of the two billing terms.
+                week = dict(combined.get(d, {}))
+                for chip, quote in chips.items():
+                    prior = week.get(chip, [None] * 4)
+                    week[chip] = [v if v is not None else old_v
+                                  for v, old_v in zip(quote, prior, strict=True)]
+                combined[d] = week
             data[key] = combined
         elif not key.startswith("price"):
             name = "rates" if key.startswith("rates") else key

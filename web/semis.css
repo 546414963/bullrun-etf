@@ -1,5 +1,5 @@
 *{box-sizing:border-box}
-body{margin:0;font:14px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums;--blue:#315bd5;--teal:#067f78;--muted:#596e89;--line:#e3eaf3;--orange:#cc6426}
+body{margin:0;font:14px/1.55 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums;--blue:#285bdb;--teal:#07866c;--muted:#5c7089;--line:#dfe6ef;--ink:#122442;color:var(--ink);background:#f4f7fb;--orange:#cc6426}
 .wrap{position:relative;z-index:1;margin:auto;max-width:1340px}
 .semis-tabs{display:flex;border-bottom:1px solid #d6e0ec;gap:24px;margin:0 0 18px}
 .semis-tabs a{font-size:14px;color:#526784;font-weight:600;padding:0 3px 10px;text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px}
@@ -13,45 +13,49 @@ h2{font-size:18px}
 h3{font-size:15px}
 [hidden]{display:none!important}
 #notice{background:#fff6e7;color:#914509;padding:10px 16px;border-radius:9px;margin-bottom:12px}
-#tickers,#signals{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px}
-#tickers button,#signals a{display:block;text-align:left;background:white;border:1px solid #dce5ef;border-radius:12px;padding:12px 15px;transition:background-color .15s,border-color .15s}
-#tickers button:hover,#signals a:hover{border-color:#88a4ec;text-decoration:none}
-#tickers button[aria-pressed=true]{background:#193979;border-color:#193979;color:white}
-#tickers button[aria-pressed=true] :is(small,.up,.down){color:#fff}
-#tickers button[aria-pressed=true] small{opacity:.82}
-#tickers strong{font-size:16px}
+/* 同一组可比较标的共用一条报价栏。 */
+#tickers,#signals,#markets{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--line)}
+#tickers button,#signals a,#markets button{display:block;text-align:left;background:white;padding:14px 16px;transition:background-color .15s}
+#tickers button:hover,#signals a:hover,#markets button:hover,#issuers button:hover{background:#f7faff;text-decoration:none}
+#tickers button[aria-pressed=true],#markets button[aria-pressed=true],#issuers button[aria-pressed=true]{background:#edf4ff;box-shadow:inset 0 -3px var(--blue)}
+#tickers button[aria-pressed=true] strong,#markets button[aria-pressed=true] span:first-child b,#issuers button[aria-pressed=true] strong{color:var(--blue)}
+:is(#tickers,#markets,#issuers,#signals) :focus-visible{outline-offset:-3px}
+#tickers strong{font-size:16px;line-height:1.3}
 #tickers small{color:var(--muted);font-size:12px}
-#tickers .row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1px 5px}
-#tickers .row:last-child{margin-top:5px;font-size:13px}
-.up{color:#bd4134}
-.down{color:#00816d}
-.panel{scroll-margin-top:14px}
+#tickers .row{display:flex;align-items:center;justify-content:space-between;gap:2px 5px;flex-wrap:wrap}
+#tickers .row:last-child{margin-top:9px;font-size:17px;line-height:1.35}
+#tickers svg{display:block;width:44%;height:24px;color:#6889c4}
+#tickers [aria-pressed=true] svg{color:var(--blue)}
+.up{color:#d73940}
+.down{color:var(--teal)}
+.panel{scroll-margin-top:14px;box-shadow:none}
 .heroGrid,.pair,.double{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(350px,1fr);gap:16px}
 .pair{grid-template-columns:minmax(0,1.12fr) minmax(385px,1fr);gap:25px;align-items:center;margin:12px 0}
 .pair>div{min-width:0}
 .double{grid-template-columns:1fr 1fr}
 .head,.sub,.sectionHead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .head,.sub,.sectionHead span{font-size:12px;color:var(--muted)}
-.head h2,.panel .head h2{color:#18273e;margin:0}
+.head h2,.panel .head h2{color:var(--ink);margin:0}
 .sub{min-height:33px}
-.switch{display:inline-flex;gap:2px;background:#f1f4f9;border-radius:8px;padding:3px;flex-wrap:wrap}
+.switch{display:inline-flex;gap:2px;background:#f2f5f9;border-radius:8px;padding:3px;flex-wrap:wrap}
 .switch button{color:#526784;padding:5px 10px;font-size:12px;line-height:1.5;border-radius:6px;white-space:nowrap}
 .switch button:hover{background:#e4ecfa}
-.switch button[aria-pressed=true]{background:white;color:#244eb8;font-weight:700;box-shadow:0 1px 4px #29486a1f}
+.switch button[aria-pressed=true]{background:white;color:var(--blue);font-weight:650;box-shadow:0 1px 3px #29486a1c}
 .kpis{display:flex;align-items:stretch;margin:19px 0;gap:6px}
 .kpis>div{flex:auto;min-width:0;border-right:1px solid var(--line);padding-left:4%;line-height:1.45}
 .kpis>div:first-child{padding:0}
 .kpis>div:last-child{border:none}
+.kpis strong small{font-size:.62em;font-weight:500;letter-spacing:0}
 .kpis span{display:block;font-size:12px;color:var(--muted)}
-.kpis strong{display:block;font-size:clamp(17px,1.55vw,24px);letter-spacing:-.03em}
+.kpis strong{display:block;margin-top:3px;font-weight:650;font-size:clamp(17px,1.55vw,24px);letter-spacing:-.03em}
 .plot{height:270px;width:100%;touch-action:pan-y}
-.large{height:264px}
+.large{height:278px}
 .compact{height:222px}
 .note,.read,.intro,.method p,#methodBody{font-size:12px;color:var(--muted);line-height:1.8}
 .intro{margin-top:8px;font-size:13px}
 .note{margin-top:12px}
-.read{background:#f3f7fd;border-radius:9px;padding:10px 14px;color:#354e72;margin-top:12px;font-size:13px}
-.outlook{border-top:3px solid #527ce6;background:linear-gradient(160deg,#f5f9ff,white 53%)}
+.read{background:#f5f8fd;border-left:3px solid #afc6ee;padding:10px 13px;color:#354e72;margin-top:12px;font-size:13px}
+.outlook .head{border-bottom:1px solid var(--line);padding-bottom:13px}
 .outlook .switch button{padding-inline:8px}
 #analogs .context{margin:18px 0 9px;color:#34517b;font-size:13px}
 .forecast{display:flex;gap:12px;justify-content:space-between;align-items:flex-end}
@@ -87,7 +91,7 @@ td .dot{margin-right:6px;display:inline-block;width:8px;height:8px;border-radius
 td small{font-size:11px;color:var(--muted);margin-left:6px;font-weight:400}
 #usage{border-top:1px solid var(--line);margin-top:18px;padding-top:18px}
 .trio{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
-.trio>div{padding:12px;min-width:0;border:1px solid var(--line);border-radius:10px}
+.trio>div{padding:12px;min-width:0;border-top:1px solid var(--line)}
 .trio strong{font-size:19px}
 .spark{height:115px}
 .method p{margin-top:8px}
@@ -102,20 +106,24 @@ td small{font-size:11px;color:var(--muted);margin-left:6px;font-weight:400}
  .heroGrid,.pair,.double{grid-template-columns:minmax(0,1fr);gap:0}
  .pair{gap:12px}
  #tickers{grid-template-columns:repeat(3,minmax(0,1fr))}
- #signals{grid-template-columns:repeat(3,minmax(0,1fr))}
+ #signals{grid-template-columns:repeat(6,minmax(0,1fr))}
+ #signals a{grid-column:span 2}
+ #signals a:nth-child(n+4){grid-column:span 3}
  #analogs{max-width:680px;margin:auto}
+ .outlook .head{max-width:680px;margin:auto}
  .trio{gap:7px}
 }
 @media(max-width:720px){
  .panel{margin-top:12px;padding:13px}
- #tickers,#signals{gap:6px}
+ #tickers svg{width:34%;height:18px}
  #tickers .row{display:block}
  #tickers small{display:block;font-size:11px}
  #tickers small.deltaLabel{display:none}
  #tickers strong{font-size:14px}
- #tickers .row:last-child{margin-top:1px}
- #tickers button{padding:8px 7px}
+ #tickers .row:last-child{display:flex;flex-wrap:nowrap;margin-top:4px;font-size:15px}
+ #tickers button{padding:10px}
  #signals{grid-template-columns:1fr 1fr}
+ #signals a:nth-child(n){grid-column:span 1}
  #signals a:last-child{grid-column:span 2}
  #signals strong{font-size:18px}
  .sectionHead span{display:none}
@@ -134,6 +142,8 @@ td small{font-size:11px;color:var(--muted);margin-left:6px;font-weight:400}
  .forecast strong{font-size:27px}
  .forecast>div+div strong{font-size:20px}
  td,th{padding:8px 6px;font-size:12px}
+ #gpuTable table :is(th,td),#cashTable table :is(th,td),#analogs table :is(th,td){font-size:12px;padding:9px 3px}
+ #cashTable table th{font-size:11px}
  .tbl-scroll table tr>*:first-child{position:sticky;left:0;background:white;z-index:1}
  .tbl-scroll table th:first-child{background:#f5f8fc}
  .limits,.baseline{font-size:11px}
@@ -168,10 +178,12 @@ td small{font-size:11px;color:var(--muted);margin-left:6px;font-weight:400}
  .panel .head h2{font-size:15px}
  #tickers small{font-size:10px}
  #tickers button{padding-inline:4px}
+ #tickers svg{width:30%}
+ #tickers .row:last-child{font-size:14px}
+ #gpuTable table :is(th,td),#cashTable table :is(th,td){font-size:11px;padding-inline:1px}
  .kpis span{font-size:10px}
  .limits{gap:2px;font-size:10px}
 }
-#rentStudy{border-top:1px solid var(--line);padding-top:18px;margin-top:18px}
 #rentStudy h3,#usage h3{color:#18273e}
 #rentStock button{padding-inline:8px}
 #rentTable td small{display:inline-block;min-width:42px}

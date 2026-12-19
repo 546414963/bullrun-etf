@@ -34,6 +34,10 @@ class BuybacksTest(unittest.TestCase):
         row = b.parse_release("NVDA", "2027Q3", "url", text)
         self.assertEqual((row["increase"], row["balance"]), (150000, 227300))
         self.assertEqual((row["buy"], row["tax"]), (22122, 1707))
+        dated = text.replace("$227.3", "As of November 17, 2026, $227.3")
+        self.assertNotIn("balance", b.parse_release("NVDA", "2027Q3", "url", dated))
+        closing = dated.replace("As of November 17", "As of October 25")
+        self.assertEqual(b.parse_release("NVDA", "2027Q3", "url", closing)["balance"], 227300)
 
     def test_ytd_gaps_and_rollover(self):
         raw = {"2025Q4":dict(buy=900,tax=None), "2026Q1":dict(buy=300,tax=367),
@@ -57,6 +61,11 @@ class BuybacksTest(unittest.TestCase):
         self.assertEqual(rows["2025Q4"]["buy"], 8791)
         rows["2026Q3"] = dict(buy=6806, tax=888)
         self.assertEqual(b.quarters("QCOM", rows)["2026Q4"]["buy"], 1011)
+        q1 = page.replace("12 Months", "3 Months").replace(
+            "Sep. 27, 2026 Sep. 28, 2025", "January 3, 2027 Dec. 28, 2025")
+        self.assertEqual(b.qualcomm("2027Q1", "url", q1)["2027Q1"]["end"], "2027-01-03")
+        with self.assertRaisesRegex(ValueError, "quarter mismatch"):
+            b.qualcomm("2026Q3", "url", page.replace("12 Months", "9 Months"))
 
     def test_balance_uses_matching_date_and_never_adds_new_authority(self):
         text = """As of September 26, 2026, $9.2 billion remained available for future stock repurchases.

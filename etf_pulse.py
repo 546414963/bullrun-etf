@@ -71,7 +71,8 @@ def estimated(bars, turnover):
 
 def validate(data):
     days, series = data["days"], data["series"]
-    if (len(series) != 10 or days != sorted(set(days)) or days[-1] != data["config"]["latest"]
+    if (len(series) != 10 or not days or days != sorted(set(days)) or days[-1] != data["config"]["latest"]
+            or data.get("lookback") != LOOKBACK or data.get("calibration") != CALIBRATION
             or len(days) <= WARMUP or data["slots"] != SLOTS or data["warmup"] != WARMUP):
         raise ValueError("分时监控日期或样本异常")
     for day in days:
@@ -117,6 +118,8 @@ def collect(official, previous, quotes):
     codes = official["config"]["codes"]
     calendar = [r["date"] for r in official["series"]["TOTAL"]]
     old = previous.get("days", [])
+    if old and set(previous["series"]) != set(codes):
+        raise ValueError("分时存档与官军基金名单不一致")
     if old and calendar[:calendar.index(old[-1])+1][-len(old):] != old:
         raise ValueError("分时交易日历回退或历史变动")
     if old and old[-1] == calendar[-1] and all(rows[-1]["actual"] for rows in previous["series"].values()):

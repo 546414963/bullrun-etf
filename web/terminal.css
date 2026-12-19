@@ -1,0 +1,118 @@
+/* 各看板的公共外框和导航。分时监控保留独立布局。 */
+:root{
+  --paper:#f4f7fb; --text:#122442; --muted:#5c7089; --border:#dfe6ef; --accent:#285bdb;
+  --nav-w:218px; --nav-w-mini:64px;
+}
+body{margin:0;color:var(--text);background:var(--paper);font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button,select,input,a{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+:focus-visible{outline:3px solid #4f86f1;outline-offset:2px}
+body .wm{opacity:.12}
+/* 只在主动点击时过渡。跨断点时立即应用目标宽度，图表才能量到最终尺寸。 */
+body:not(.nav-animating),body:not(.nav-animating) #sideNav{transition:none}
+body>.wrap,body.fear-greed-history>main{margin:0 auto;width:100%;max-width:1320px;padding:30px clamp(22px,2.4vw,38px) 60px;box-sizing:border-box}
+.wrap>header,.wrap>header:has(.data-date){text-align:left;margin:0 0 23px;padding:0;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;align-items:center}
+.wrap>header h1,.fear-greed-history h1{grid-column:1;color:var(--text);font-size:clamp(23px,2.1vw,29px);font-weight:750;
+  line-height:1.3;margin:0;letter-spacing:-.025em;text-align:left}
+.wrap>header h1:before,.fear-greed-history h1:before{display:none}
+.wrap>header p{grid-column:1;color:var(--muted);font-size:13px;line-height:1.6;text-align:left;margin:0}
+.wrap>header .data-date{grid-column:2;grid-row:1/3;align-self:center;justify-self:end;display:grid;align-items:center;
+  grid-template-columns:16px auto;gap:2px 7px;background:none;box-shadow:none;border:0;border-radius:0;
+  padding:0;margin:0;font-size:12px;font-weight:550;line-height:1.4;color:var(--muted);white-space:nowrap}
+.wrap>header .data-date:before{display:block;box-sizing:border-box;transform:scale(.84);margin-left:-1px;
+  border-color:var(--accent);border-radius:4px}
+.wrap>header .data-date time{grid-column:1/-1;font:700 22px/1.2 "Segoe UI",sans-serif;
+  letter-spacing:.005em;color:var(--text);margin:0;font-variant-numeric:tabular-nums}
+
+/* 主导航 */
+#sideNav{box-sizing:border-box;background:#101f39;color:#fff;border:none;box-shadow:none;
+  --nav-txt:#c4cfe2;--nav-txt-hi:#fff;--nav-line:#ffffff18}
+#sideNav:before,#sideNav:after{display:none}
+.nav-head{box-sizing:border-box;padding:0 16px 0 20px;gap:0;height:86px}
+.home-link{display:flex;align-items:center;gap:10px;text-decoration:none}
+.nav-logo{width:34px;height:34px;border:none;border-radius:10px;box-shadow:none;background:#3869ec}
+.nav-brand b{font-size:16px;letter-spacing:.03em}
+.nav-toggle{border-color:transparent;background:transparent;color:#9fb1ce;width:30px;height:34px}
+.nav-toggle:hover{color:white;background:#ffffff10}
+.nav-scroll{padding:0 13px 22px}
+.nav-section{padding:25px 14px 9px;font-size:11px;font-weight:550;color:#92a5c5;letter-spacing:.1em}
+.nav-section::after{display:none}
+.nav-item{gap:12px;height:45px;padding:0 14px;border-radius:9px;margin:3px 0;font-size:14px;line-height:1.35}
+.nav-item .nav-label{letter-spacing:0}
+.nav-item:hover{background:#213352;transform:none}
+.nav-item.active,.nav-item.active:hover{color:#fff;background:#285bdb;box-shadow:none}
+#sideNav .nav-icon{height:22px;width:22px;background:none;color:#9db4d6;border:none;box-shadow:none}
+#sideNav .nav-icon svg{width:20px;height:20px}
+#sideNav :is(.active,.nav-item:hover) .nav-icon{color:white;transform:none}
+.nav-shortcuts{border-top:1px solid #ffffff16;margin:23px 0 0}
+.nav-shortcuts .nav-section{padding-top:20px}
+.nav-shortcuts a{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;
+  color:#c0cce1;border-radius:7px;text-decoration:none;font-size:13px;line-height:1.5}
+.nav-shortcuts a[aria-current],.nav-shortcuts a:hover{background:#1d3359;color:#fff}
+.nav-shortcuts a svg{width:14px;height:14px;stroke:#91a8c9;stroke-width:1.5;fill:none}
+.nav-collapsed #sideNav :is(.home-link,.nav-shortcuts,.nav-section){display:none}
+body.nav-collapsed .nav-scroll{padding:10px 9px}
+.nav-collapsed .nav-item[data-id="etf"]{margin-top:22px}
+@media(max-width:1024px){
+  body{padding-left:var(--nav-w-mini)}
+  body:not(.nav-collapsed) #sideNav{box-shadow:8px 0 28px #10213b30}
+  .nav-toggle{width:36px;height:36px}
+  .wm{left:var(--nav-w-mini)}
+  body>.wrap,body.fear-greed-history>main{padding:24px 17px 40px}
+}
+
+/* 宽基导航。窄屏的两个监控入口和五类指数分两行完整展示。 */
+.wrap nav.tabs{display:flex;align-items:stretch;justify-content:flex-start;flex-wrap:nowrap;gap:clamp(10px,1.7vw,28px);
+  width:100%;max-width:100%;border:0;border-bottom:1px solid #d7e0ed;background:none;box-shadow:none;
+  border-radius:0;margin:0 0 20px;padding:0;overflow:visible}
+.wrap nav.tabs a{position:relative;display:flex;align-items:center;justify-content:center;flex:0 0 auto;margin:0;
+  color:#516581;background:none;box-shadow:none;font-weight:600;font-size:14px;line-height:1.5;padding:7px 0 13px;
+  border-radius:0;border:0;white-space:nowrap}
+.wrap nav.tabs a:is(.active,:hover){color:var(--accent);background:none;box-shadow:none}
+.wrap nav.tabs a.active:after{content:"";position:absolute;bottom:-1px;left:0;right:0;height:3px;background:var(--accent);border-radius:3px 3px 0 0}
+@media(max-width:1150px){
+  .wrap nav.tabs{justify-content:space-between;gap:6px}
+  .wrap nav.tabs a{font-size:13px}
+}
+@media(max-width:800px){
+  .wrap nav.tabs{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;background:#e9eef6;
+    padding:4px;border:0;border-radius:11px;box-sizing:border-box;margin-bottom:14px}
+  .wrap nav.tabs a:nth-child(n){font-size:13px;grid-column:span 5;padding:9px 0;border-radius:8px}
+  .wrap nav.tabs a:nth-child(n+3){grid-column:span 2;font-size:0}
+  .wrap nav.tabs a:nth-child(n+3):before{content:attr(data-short);font-size:clamp(11px,3.1vw,13px)}
+  .wrap nav.tabs a.active{color:#2055cf;background:white;box-shadow:0 1px 4px #17315112}
+  .wrap nav.tabs a.active:after{display:none}
+}
+@media(max-width:700px){
+  body,body.nav-collapsed{padding-left:0;transition:none}
+  #sideNav,body.nav-collapsed #sideNav{position:relative;bottom:auto;width:100%;height:auto;transition:none;box-shadow:none}
+  #sideNav :is(.nav-head,.nav-section,.nav-shortcuts,.nav-label){display:none}
+  #sideNav .nav-scroll{display:grid;flex:auto;grid-template-columns:repeat(6,minmax(0,1fr));padding:5px 4px;gap:2px}
+  #sideNav .nav-item{flex-direction:column;align-items:center;justify-content:center;gap:3px;margin:0;padding:0;height:52px;line-height:1.25}
+  #sideNav .nav-item:after{content:attr(data-short);font-size:clamp(11px,3vw,13px);letter-spacing:0}
+  .wm,body.nav-collapsed .wm{left:0}
+  body>.wrap,body.fear-greed-history>main{padding:21px 12px 32px}
+  .wrap>header,.wrap>header:has(.data-date){margin:0 2px 17px;gap:9px 5px}
+  .wrap>header h1,.fear-greed-history h1{font-size:clamp(18px,5.25vw,23px)}
+  .wrap>header p{grid-column:1/-1;grid-row:2;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+  .wrap>header .data-date{grid-row:1;grid-template-columns:auto;gap:1px;color:var(--muted);font-size:10px;text-align:right}
+  .wrap>header .data-date:before{display:none}
+  .wrap>header .data-date time{font-size:15px;color:var(--accent)}
+}
+@media(max-width:360px){
+  body>.wrap,body.fear-greed-history>main{padding-inline:8px}
+  .wrap nav.tabs{gap:2px}
+}
+@media(prefers-reduced-motion:reduce){
+  body,#sideNav,.nav-item,.nav-icon{transition:none}
+}
+
+/* 未接入的旧栏目只提供状态与可用入口，不渲染虚拟行情。 */
+.ph{display:grid;justify-items:center;text-align:center;background:white;border:1px solid var(--border);
+  border-radius:15px;padding:clamp(44px,10vh,120px) 20px;box-shadow:0 4px 18px #18375305}
+.ph:before{content:"";width:102px;height:86px;margin-bottom:12px;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 102 86' fill='none'%3E%3Ccircle cx='51' cy='42' r='41' fill='%23eef4ff'/%3E%3Crect x='18' y='14' width='66' height='60' rx='9' fill='white' stroke='%23afc8fc' stroke-width='2'/%3E%3Cpath d='M18 28h66M26 21h3m4 0h3' stroke='%23afc8fc' stroke-width='2' stroke-linecap='round'/%3E%3Cpath d='M30 61V50m13 11V39m14 22V46m13 15V35' stroke='%233763cf' stroke-width='6' stroke-linecap='round'/%3E%3C/svg%3E") center no-repeat}
+.ph h2{font-size:20px;margin:0 0 8px}.ph p{font-size:14px;line-height:1.8;color:var(--muted);margin:0 0 24px}
+.ph a{background:var(--accent);border-radius:9px;font-size:14px;color:white;font-weight:600;padding:12px 20px;text-decoration:none}
+.ph a:hover{background:#1847bb}

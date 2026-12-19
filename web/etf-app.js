@@ -19,12 +19,12 @@
   var SERIES = {};
 
   /* ====== 颜色（按规模排序） ====== */
-  var COLORS = ['#c0392b','#3498db','#27ae60','#9b59b6','#e67e22','#1abc9c','#f39c12','#34495e'];
+  var COLORS = ['#285bdb','#07866c','#9361d5','#de821f','#c74b73','#1abc9c','#f39c12','#34495e'];
   var fundCodes = Object.keys(FUNDS);
   // 旧档案可能把跨缺日的变化写进下一交易日，按交易日历校验后再汇总。
   var calendar=CFG.series.TOTAL.map(function(r){return r.date;});
   var asOf=calendar[calendar.length-1], snapshots={}, premiums={};
-  var PREM=CFG.premMap||{};
+  var PREM={};
   fundCodes.forEach(function(c){
     var byDate={};
     (CFG.series[c]||[]).forEach(function(r){byDate[r.date]=r;});
@@ -36,13 +36,14 @@
     });
     var last=byDate[asOf]||{};
     snapshots[c]=last.share!=null && last.close!=null?last.share*last.close:null;
-    var map=PREM[c]||{};
-    var date=Object.keys(map).filter(function(d){
-      return d<=asOf && byDate[d] && byDate[d].close!=null && map[d]!=null && map[d]>-100;
-    }).sort().pop();
+    var source=(CFG.premMap||{})[c]||{},map=PREM[c]={};
+    calendar.forEach(function(d){
+      if(byDate[d]?.close>0 && Number.isFinite(source[d]) && source[d]>-100) map[d]=source[d];
+    });
+    var date=Object.keys(map).pop();
     if(date){
       var f=FUNDS[c], exact=f.navDate===date && f.nav!=null;
-      premiums[c]={date:date,value:map[date],exact:exact,
+      premiums[c]={date:date,value:map[date],exact:exact,close:byDate[date].close,
         nav:exact?f.nav:byDate[date].close/(1+map[date]/100)};
     }
   });
@@ -65,13 +66,20 @@
   var fundColors = {};
   fundCodes.forEach(function(c,i){ fundColors[c] = COLORS[i % COLORS.length]; });
 
-  function fmt(v,d){ if(v==null||isNaN(v)) return '—'; d=d||2; return (v>=0?'+':'')+v.toFixed(d); }
+  function fmt(v,d){
+    if(!Number.isFinite(v)) return '—';
+    v=+v.toFixed(4);
+    return (v>0?'+':'')+v.toFixed(v && Math.abs(v)<.005?4:d||2);
+  }
 
   /* ====== Banner Meta ====== */
   function renderBanner(){
     var scale=fullScale?fundCodes.reduce(function(sum,c){return sum+snapshots[c];},0):null;
     var top=scale?fundCodes.slice(0,3).reduce(function(sum,c){return sum+snapshots[c];},0)/scale:null;
     DashboardDates.show(asOf);
+    var net = document.getElementById('nasFlow');
+    net.textContent=fmt(today.flow,2);
+    net.className=today.flow>0?'c-up':today.flow<0?'c-down':'';
     document.getElementById('subtitle').textContent=fundCodes.length+' 只纳指 ETF · 份额、净申购与溢价率';
     document.getElementById('nasShare').textContent=today.share==null?'—':today.share.toFixed(2);
     document.getElementById('nasScale').textContent=scale==null?'—':scale.toFixed(2);
@@ -81,7 +89,7 @@
   /* ====== 主表 fundTable ====== */
   function renderTable(){
     var h = '<thead><tr>';
-    h += '<th style="width:22%">代码 / 名称</th>';
+    h += '<th>基金名称 / 代码</th>';
     h += '<th>净值（元）</th><th>收盘（元）</th><th>涨跌幅</th>';
     h += '<th>份额（亿份）</th><th>变化（亿份）</th><th>净申购（亿元）</th>';
     h += '<th>溢价率</th>';
@@ -97,15 +105,15 @@
       var chgCls = chg!=null?(chg>0?'c-up':chg<0?'c-down':''):'';
       var flowCls = flow!=null?(flow>0?'c-up':flow<0?'c-down':''):'';
       var premCls = premium!=null?(premium>0?'c-up':premium<0?'c-down':''):'';
-      h += '<tr class="fund" data-code="'+c+'">';
+      h += '<tr class="fund'+(c===fundCodes[0]?' active':'')+'" data-code="'+c+'">';
       h += '<td class="ft-name"><span class="ft-dot" style="background:'+fundColors[c]+'"></span>'+f.name+'<span class="ft-code">'+c+'</span></td>';
-      h += '<td>'+(nav!=null?(pair.exact?'':'≈')+nav.toFixed(4):'—')+'</td>';
+      h += '<td>'+(nav!=null?(pair.exact?'':'≈')+nav.toFixed(4)+'<small>'+pair.date+'</small>':'—')+'</td>';
       h += '<td>'+(close!=null?close.toFixed(3):'—')+'</td>';
       h += '<td class="'+pctCls+'">'+(pct!=null?fmt(pct,2)+'%':'—')+'</td>';
       h += '<td>'+(share!=null?share.toFixed(2):'—')+'</td>';
       h += '<td class="'+chgCls+'">'+(chg!=null?fmt(chg,2):'—')+'</td>';
       h += '<td class="'+flowCls+'">'+(flow!=null?fmt(flow,2):'—')+'</td>';
-      h += '<td class="'+premCls+'">'+(premium!=null?fmt(premium,2)+'%<small>'+pair.date+'</small>':'—')+'</td>';
+      h += '<td class="'+premCls+'">'+(premium!=null?fmt(premium,2)+'%<small>'+pair.date.slice(5)+' 收盘 '+pair.close.toFixed(3)+'</small>':'—')+'</td>';
       h += '</tr>';
     });
     /* 合计行 */
@@ -176,6 +184,10 @@
     h += '</tbody>';
     var el = document.getElementById('monthlyTable'); if(!el) return;
     el.innerHTML = h;
+    var labels=['','份额齐全日','上期末份额','期末份额','份额变化','净申购 · 亿','份额变化率'];
+    Array.from(el.tBodies[0].rows).forEach(function(row){
+      Array.from(row.cells).forEach(function(cell,i){cell.dataset.label=labels[i];});
+    });
     /* 年份行可折叠（CSS 已给 .year-row cursor:pointer，之前没有绑定逻辑，点了没反应） */
     Array.prototype.forEach.call(el.querySelectorAll('.year-row'), function(tr){
       tr.addEventListener('click', function(){
@@ -210,14 +222,17 @@
     var h = '';
     fundCodes.forEach(function(c,i){
       var nm = FUNDS[c] ? FUNDS[c].name : c;
-      h += '<span data-code="'+c+'" class="'+(i===0?'on':'')+'"><i style="display:inline-block;width:8px;height:8px;background:'+fundColors[c]+';border-radius:50%;margin-right:4px;"></i>'+nm+'</span>';
+      h += '<span role="button" tabindex="0" aria-pressed="'+(i===0)+'" data-code="'+c+'" class="'+(i===0?'on':'')+'"><i style="display:inline-block;width:8px;height:8px;background:'+fundColors[c]+';border-radius:50%;margin-right:4px;"></i>'+nm+'</span>';
     });
     el.innerHTML = h;
     el.querySelectorAll('span').forEach(function(span){
+      span.addEventListener('keydown',function(e){
+        if(e.key==='Enter'||e.key===' '){e.preventDefault(); span.click();}
+      });
       span.addEventListener('click', function(ev){
         /* 标题行现在是可折叠的 .fold-head，点 chip 必须阻止冒泡，否则会顺带收起面板 */
         ev.stopPropagation();
-        el.querySelectorAll('span').forEach(function(s){s.classList.remove('on');});
+        el.querySelectorAll('span').forEach(function(s){s.classList.remove('on');s.setAttribute('aria-pressed',String(s===span));});
         span.classList.add('on');
         var code = span.dataset.code;
         document.querySelectorAll('#fundTable tr.fund').forEach(function(tr){
@@ -315,7 +330,7 @@
         }
       },
       xAxis:{type:'category',data:dates,axisLabel:{fontSize:10,hideOverlap:true,color:'#64748b',formatter:function(d){return d.slice(2).replaceAll('-','/');}}},
-      yAxis:{type:'value',name:'亿份',nameTextStyle:{fontSize:11}},
+      yAxis:{type:'value',splitLine:{lineStyle:{type:'dashed',color:'#e3ebf4'}},name:'亿份',nameTextStyle:{fontSize:11}},
       series: series
     }, false);
     document.getElementById('rangeInfo').textContent=dates[0]+' ~ '+dates[dates.length-1]+' · '+dates.length+' 个交易日';
@@ -330,7 +345,7 @@
     var tMap = {}; total.forEach(function(r){ tMap[r.date]=r; });
     var flows = dates.map(function(d){
       var r = tMap[d]; if(!r || r.flow==null) return null;
-      return {value:r.flow, itemStyle:{color:r.flow>=0?'#c0392b':'#27ae60'}};
+      return {value:r.flow, itemStyle:{color:r.flow>=0?'#d73940':'#07866c'}};
     });
 
     chartDaily.setOption({
@@ -344,13 +359,12 @@
           var d = ps[0].axisValue; var p = ps[0];
           if(p.value == null) return '<div style="font-weight:700;">'+d+'</div><div>净申购 —</div>';
           var v = p.value.value != null ? p.value.value : p.value;
-          var sign = v>=0?'+':'';
           return '<div style="font-weight:700;margin-bottom:4px;">'+d+'</div>'
-            + '<b>净申购 '+sign+Number(v).toFixed(2)+' 亿元</b>';
+            + '<b>净申购 '+fmt(v,2)+' 亿元</b>';
         }
       },
       xAxis:{type:'category',data:dates,axisLabel:{fontSize:10,hideOverlap:true,color:'#64748b',formatter:function(d){return d.slice(2).replaceAll('-','/');}}},
-      yAxis:{type:'value',name:'亿元',nameTextStyle:{fontSize:11}},
+      yAxis:{type:'value',splitLine:{lineStyle:{type:'dashed',color:'#e3ebf4'}},name:'亿元',nameTextStyle:{fontSize:11}},
       series:[{type:'bar',data:flows,barMaxWidth:6}]
     }, true);
 
@@ -370,7 +384,7 @@
       series.push({
         name: (FUNDS[c]&&FUNDS[c].name)||c, _code:c, type: 'line', data: data, smooth: false, connectNulls: false,
         itemStyle:{ color: fundColors[c] }, lineStyle:{ width: 1.8 },
-        showSymbol: false, areaStyle:{opacity:0.08}
+        showSymbol: false, areaStyle:{opacity:0.055}
       });
     });
     return series;
@@ -404,17 +418,16 @@
             var color = p.color || p.itemStyle.color;
             var code = p.series && p.series._code || fundCodes[p.seriesIndex] || p.seriesName;
             var name = FUNDS[code] ? FUNDS[code].name : p.seriesName;
-            var sign = v>=0?'+':'';
             var status = v===0?'（平价）':v>0?'<span style="color:#d43f3f;">（溢价）</span>':'<span style="color:#18a058;">（折价）</span>';
             return '<div style="margin-top:3px;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:'+color+';margin-right:6px;"></span>'
               + '<span style="color:#5b6675;">'+name+'</span>'
-              + '<span style="float:right;font-weight:700;margin-left:12px;">溢价率 '+sign+Number(v).toFixed(2)+'%'+status+'</span></div>';
+              + '<span style="float:right;font-weight:700;margin-left:12px;">溢价率 '+fmt(v,2)+'%'+status+'</span></div>';
           }).filter(function(s){return s;}).join('');
           return '<div style="font-weight:700;margin-bottom:4px;">'+d+'</div>'+rows;
         }
       },
       xAxis:{type:'category',data:dates,axisLabel:{fontSize:10,hideOverlap:true,color:'#64748b',formatter:function(d){return d.slice(2).replaceAll('-','/');}}},
-      yAxis:{type:'value',name:'%',nameTextStyle:{fontSize:11}, axisLabel:{formatter:'{value}%'}},
+      yAxis:{type:'value',splitLine:{lineStyle:{type:'dashed',color:'#e3ebf4'}},name:'%',nameTextStyle:{fontSize:11}, axisLabel:{formatter:'{value}%'}},
       series: premSeries
     }, false);
     chartPremium.setOption({legend:{selected:buildSelected(true)}});

@@ -161,7 +161,12 @@ def parse_release(symbol, key, url, page):
     if explicit is not None:
         row["balance"] = explicit
     elif balance and symbol == "NVDA":
-        row["balance"] = int(Decimal(balance[1])*1000)
+        # Earnings releases can mention a later balance in the same paragraph.
+        start = before.rfind(". ", 0, balance.start()) + 1
+        sentence = before[start:balance.end()] + before[balance.end():].split(". ", 1)[0]
+        dates = re.findall(r"\b(?:as of|at|on) (" + LONG_DATE + r")", sentence, re.I)
+        if all(iso(day) == end for day in dates):
+            row["balance"] = int(Decimal(balance[1])*1000)
     return row
 
 
@@ -180,10 +185,13 @@ def qualcomm(key, url, page):
     result = {}
     for i in range(2):
         period = str(int(key[:4])-i) + key[-2:]
-        end = datetime.strptime(matches[i+2].replace(".", ""), "%b %d, %Y").date().isoformat()
-        if int(end[:4]) + int(period.endswith("Q1")) != int(period[:4]):
-            raise ValueError("Qualcomm fiscal year mismatch")
-        result[period] = dict(end=end, url=url, buy=buy[i], tax=tax[i])
+        month, rest = matches[i+2].split(" ", 1)
+        end = datetime.strptime(f"{month[:3]} {rest}", "%b %d, %Y").date()
+        # A 52/53-week fiscal year can put the first quarter's end in January.
+        anchor = date(int(period[:4])-1, 10, 1)
+        if abs((end - anchor).days - 91*int(period[-1])) > 20:
+            raise ValueError("Qualcomm fiscal quarter mismatch")
+        result[period] = dict(end=end.isoformat(), url=url, buy=buy[i], tax=tax[i])
     balance = dated_balance(text, result[key]["end"])
     if balance is not None:
         result[key]["balance"] = balance

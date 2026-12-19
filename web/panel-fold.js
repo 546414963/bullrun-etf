@@ -10,11 +10,27 @@
       var open = true;
       head.style.cursor = 'pointer';
       head.style.userSelect = 'none';
-      head.addEventListener('click', function(){
+      var caret = head.querySelector('.fold-caret');
+      if (caret) {
+        caret.tabIndex = 0;
+        caret.setAttribute('role','button');
+        caret.setAttribute('aria-label','展开或折叠'+head.textContent.split('▾').pop().trim().split(/\s+/)[0]);
+        caret.setAttribute('aria-expanded','true');
+        caret.addEventListener('keydown', function(e){
+          if(e.key!=='Enter' && e.key!==' ') return;
+          e.preventDefault();
+          caret.click();
+        });
+      }
+      head.addEventListener('click', function(e){
+        if(e.target.closest('button,a,input,select,.off-ranges,.legend-inline')) return;
         open = !open;
         /* 实时查找 caret：有的页面 JS 会重写标题 innerHTML，缓存引用会失效 */
         var caret = head.querySelector('.fold-caret');
-        if(caret) caret.textContent = open ? '▾' : '▸';
+        if(caret){
+          caret.textContent = open ? '▾' : '▸';
+          caret.setAttribute('aria-expanded',String(open));
+        }
         body.style.display = open ? '' : 'none';
         if(open){
           /* 等 display 切换后的布局重排完成，再让 ECharts 重新测量尺寸 */

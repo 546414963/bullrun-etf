@@ -1,0 +1,187 @@
+/* ETF 概览。净申购正红负绿，蓝色用于筛选和规模。 */
+body{--ink:#122442;--ink2:#5c7089;--ink3:#647790;--line:#dfe6ef;--blue:#285bdb;
+  --up:#d73940;--down:#07866c;--orange-d:var(--blue);--soft:#f4f7fb;
+  color:var(--ink);font-variant-numeric:tabular-nums}
+.panel,.sum-card,.nas-kpis,.fund-table{border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 5px #17385c04}
+.panel,.sum-card,.nas-kpis{padding:20px}
+.sum-head{margin:0 0 15px}
+.sum-head .t{font-size:15px}
+.sum-head .t em{font:inherit;color:inherit}
+.sum-head .d{white-space:normal}
+.sum-grid,.nas-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0}
+.sum-grid .sum-item,.nas-kpis>div,.nas-kpis>div:first-child{
+  background:none;border:none;padding:0 0 0 clamp(12px,2vw,30px);border-radius:0;border-left:1px solid var(--line)}
+.sum-grid .sum-item:first-child,.nas-kpis>div:first-child{padding:0;border:none}
+.nas-kpis>div:first-child strong,.sum-val,.nas-kpis strong{font:700 clamp(21px,2vw,28px)/1.3 "Segoe UI",sans-serif;color:var(--ink);letter-spacing:-.02em}
+.sum-item .sum-lab,.nas-kpis>div,.broad :is(#metrics,#singleMetrics) small:first-child{font-size:13px;color:var(--ink2);font-weight:500}
+.sum-lab{margin:0 0 4px}
+.sum-unit,.nas-kpis small{font-size:12px;font-weight:400;color:var(--ink2)}
+.nas-kpis>div:first-child strong.c-up,.c-up,.broad .positive,#indexTable .c-up,#monthlyTable .c-up{color:var(--up)}
+.nas-kpis>div:first-child strong.c-down,.c-down,.broad .negative,#indexTable .c-down,#monthlyTable .c-down{color:var(--down)}
+.official .meter{display:flex;justify-content:space-between;border-radius:4px;background:#e5ebf3;overflow:hidden;height:6px;margin:9px 0 6px}
+#subBar,.broad .meter i:first-child,.broad .legend span:first-child:before{background:var(--up)}
+#redBar,.broad .meter i:last-child,.broad .legend span:nth-child(2):before{background:var(--down)}
+#fundBreadth{display:flex;justify-content:space-between;color:var(--ink2);font-size:12px}
+.broad .legend span:nth-child(3):before{background:var(--blue)}
+/* 操作区 */
+.panel h2,.panel h2.fold-head,.broad .bar h2{color:var(--ink);font-weight:700;font-size:17px}
+.fold-head .fold-caret{display:inline-flex;justify-content:center;align-items:center;line-height:1}
+.off-ranges,.broad .switch{gap:2px;padding:0;background:none}
+.off-ranges button,.broad .switch button,#premChips span{font-size:13px;font-weight:500;color:var(--ink2);padding:7px 11px;border-radius:7px}
+.off-ranges button:hover,.broad .switch button:hover:not(:disabled),#premChips span:hover{color:var(--blue);background:var(--soft)}
+.off-ranges button.on,.broad .switch button[aria-pressed=true],#premChips span.on{box-shadow:none;background:#eaf0ff;color:var(--blue);font-weight:650}
+.broad .overview .bar{padding-bottom:13px;border-bottom:1px solid #e7edf5}
+.broad .legend{margin:6px 0;color:var(--ink2)}
+.broad .dates{gap:4px}
+.broad .dates :is(button,select){color:#324e76;background:var(--soft);border:1px solid #e6ebf4}
+.broad .dates #reset:enabled{color:var(--blue)}
+.broad .dates #previous,.broad .dates #next{min-width:32px}
+.broad #trend{height:290px}
+.broad dialog{box-shadow:0 24px 70px #12244233}
+.broad #close{color:var(--ink2)}
+.chart-sm{height:260px}
+#premChips{margin-left:auto;gap:2px}
+#premChips span{font-size:12px;padding:8px}
+#premChips span i{opacity:.85;filter:none}
+#premChips span:focus-visible{outline:2px solid var(--blue)}
+.zoom-info{border-top:1px solid #edf1f6}
+#premFundName,.stage-count{font-size:13px;font-weight:500;color:var(--ink2)}
+.stage-toolbar{gap:10px;margin:0 0 14px}
+.stage-toolbar .lab,.stage-note{font-size:12px;color:var(--ink2)}
+.stage-toolbar input,.stage-toolbar button{font-size:13px;border-radius:7px;padding:7px 12px}
+#segRecalc{background:var(--blue);color:white;border:0}
+#segRecalc:hover{background:#184bc7}
+#segThrHint{color:var(--ink2)!important}
+.stage-note{margin-top:12px}
+/* 份额和规模按小数位对齐。浅色条表示同日同列的相对大小。 */
+.broad .tbl-scroll,.fold-body .tbl-scroll{overflow-x:auto}
+.fund-table{margin-bottom:0}
+.fund-table,.data-table,.broad table{font-size:14px}
+.fund-table :is(th,td),.data-table :is(th,td),.broad :is(th,td){border-right:0;border-bottom-color:#e8edf4}
+.fund-table th,.data-table th,.broad th{font-size:12px;color:var(--ink2);background:#f5f8fc;font-weight:600}
+.data-table th{text-align:right}
+.data-table th:first-child{text-align:left}
+#monthlyTable tr.year-row td,#indexTable .total-row td,#fundTable .total-row td{background:#f1f5fc;border-top:0;font-weight:700}
+#monthlyTable tr.year-row:hover td{background:#e6efff}
+#stageTable tr:is(.seg-in,.seg-flow) td{background:white}
+#stageTable tr.seg-in td:first-child{box-shadow:inset 3px 0 var(--up)}
+#stageTable tr.seg-flow td:first-child{box-shadow:inset 3px 0 var(--down)}
+#stageTable td[colspan]{white-space:normal;padding:24px}
+#fundTable tr.fund:hover td,#indexTable tr:not(.total-row):hover td:not(.idx-cell),.broad tbody tr:hover{background:#f7faff}
+#fundTable tr.fund.active td{background:#f1f6ff}
+#fundTable tr.active .ft-name{box-shadow:inset 3px 0 var(--blue);color:var(--blue)}
+#fundTable .ft-code{margin-left:14px}
+#fundTable .fund td:last-child{font-weight:700}
+#fundTable .ft-name,#indexTable .etf-cell{font-weight:600;color:var(--ink)}
+#indexTable .idx-cell{background:#f7f9fc}
+#indexTable .idx-date{font-weight:500;font-size:12px;margin-top:3px}
+#indexTable .net-col{font-weight:700}
+#indexTable .net-col[style],.broad td.size{position:relative}
+#indexTable .net-col[style]:after,.broad td.size:after{content:"";position:absolute;pointer-events:none;right:6%;width:calc(.88 * var(--weight));background:currentColor;opacity:.09;top:19%;height:62%;border-radius:3px}
+.broad td.size:after{color:var(--blue);height:4px;top:auto;bottom:12px;opacity:.32}
+.broad th:nth-child(2),.broad tr:nth-child(-n+3) .fund b,.broad .fund em{color:var(--blue)}
+.broad .fund em{background:#eaf0ff}
+.broad .fund button{color:var(--ink)}
+.broad .fund button:hover{color:var(--blue)}
+.broad .fund small{margin-top:2px}
+.broad footer{line-height:1.7}
+@media(min-width:701px){
+  #indexTable :is(th,td.num-cell),#fundTable :is(th,td){text-align:right;padding:11px clamp(6px,1.5vw,23px)}
+  #indexTable :is(th:first-child,th:nth-child(2),td.etf-cell,td.idx-cell,.total-row td:nth-child(-n+2)),#fundTable :is(th,td):first-child{text-align:left;padding-left:clamp(12px,2vw,26px)}
+  #indexTable td.etf-cell{font-size:14px;line-height:1.35;padding-block:8px}
+  #indexTable tbody tr:nth-child(even) td:is(.num-cell,.etf-cell){background:white}
+  #indexTable .idx-cell{border-right:1px solid #e8edf4}
+  #indexTable .total-row td:nth-child(2){font-size:12px;font-weight:500}
+}
+@media(min-width:701px) and (max-width:1190px){
+  #indexTable :is(th,td),#fundTable :is(th,td){padding-inline:8px;font-size:12px}
+  #fundTable :is(th,td){padding-inline:4px}
+  #fundTable :is(td,th):first-child{padding-left:9px}
+  #fundTable td:last-child,#fundTable th:last-child{padding-right:10px}
+  #fundTable th{white-space:normal}
+  #fundTable td small{font-size:10px}
+  .broad #metrics{gap:6px}
+  .broad #metrics>div{padding-left:10px}
+  .broad #metrics>div:first-child{padding-left:0}
+  .broad #metrics strong{font-size:18px}
+  .broad .tbl-scroll table{font-size:12px}
+  .sum-unit{font-size:11px;margin-left:2px}
+}
+@media(max-width:970px){
+  .broad td.size:after{left:0;bottom:0;height:2px}
+  .broad .tbl-scroll table td{font-size:14px}
+  .broad td[data-label]:before{font-size:11px;margin-bottom:2px}
+  .broad #metrics>div:nth-child(odd){padding-left:0}
+  .broad .breadth{border-top:1px solid #edf1f6;padding-top:10px}
+  .broad .fund button{font-size:14px}
+  .broad .fund small{font-size:11px}
+  .broad .fund{gap:3px}
+  .broad .fund b{text-align:left}
+  .broad table{margin-top:10px}
+}
+@media(max-width:700px){
+  .panel,.sum-card,.nas-kpis{padding:14px}
+  .sum-head{margin-bottom:12px}
+  .sum-head .t{font-size:14px}
+  .sum-grid,.nas-kpis{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:14px}
+  .sum-grid .hot,.nas-kpis>div:first-child{grid-column:auto}
+  .sum-grid .sum-item:nth-child(odd),.nas-kpis>div:nth-child(odd){border:0;padding:0}
+  .sum-item .sum-lab,.nas-kpis>div,.broad :is(#metrics,#singleMetrics) small:first-child{font-size:12px}
+  .sum-unit,.sum-item:not(.hot) .sum-unit{display:inline;font-size:10px;margin-left:2px}
+  .sum-val,.hot .sum-val,.nas-kpis strong,.nas-kpis>div:first-child strong{font-size:clamp(18px,5vw,23px)}
+  .official .meter{margin:6px 0 4px}
+  #fundBreadth{font-size:11px}
+  .panel h2.fold-head,.broad .bar h2{font-size:16px}
+  .fold-head .off-ranges button,.broad .switch button,.broad #ranges button,.broad #singleRanges button{font-size:12px;min-height:33px;flex:auto;padding:6px}
+  .broad .overview .bar{padding-bottom:10px;gap:5px}
+  .broad .overview .switch{flex:auto}
+  .broad .overview .switch button{padding-inline:3px}
+  .broad #trend{height:245px}
+  #indexTable tbody tr td.num-cell,#fundTable tr td{font-size:14px}
+  #indexTable tbody tr td.etf-cell,#indexTable tbody tr td.idx-cell{font-size:13px;padding:9px 12px}
+  #indexTable .idx-date{margin-top:0}
+  #indexTable .net-col[style]:after{display:none}
+  #indexTable .num-cell:before,#fundTable td:not(:first-child):before{font-size:11px;margin-bottom:3px}
+  #fundTable tr{padding:11px 6px;row-gap:7px}
+  #fundTable .fund td:last-child{font-size:16px}
+  #fundTable .fund td:last-child small{font-size:10px}
+  #fundTable tr td:first-child{font-size:13px;background:transparent}
+  #fundTable td:nth-child(2) small{font-size:10px}
+  #premChips{margin:4px 0 0}
+  #premChips span{padding:8px 4px}
+  .chart-sm{height:220px}
+  .stage-toolbar{gap:7px}
+  .stage-toolbar .lab:first-child{flex-basis:100%}
+  .stage-note{font-size:11px}
+  #fundTable tr.fund.active{background:#f1f6ff;box-shadow:inset 3px 0 var(--blue)}
+  #fundTable tr.fund.active td,#fundTable tr.fund:hover td{background:transparent;box-shadow:none}
+  #fundTable .fund td:first-child{padding-left:6px}
+  #fundTable thead,#indexTable thead,.broad thead{display:none}
+  .data-table,.data-table tbody{display:block;width:100%}
+  .data-table thead{display:none}
+  .data-table tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:10px;gap:9px 4px;border-bottom:1px solid var(--line)}
+  .data-table tbody tr:last-child{border-bottom:0}
+  .tbl-scroll .data-table:is(#stageTable,#monthlyTable) td{background:transparent;border:0;padding:0;text-align:left;font-size:13px}
+  .data-table td:first-child,.data-table td[colspan]{grid-column:1/-1;font-weight:700}
+  #stageTable td:first-child:not([colspan]){grid-column:1/3;align-self:center}
+  #stageTable tbody td:nth-child(2){text-align:right;font-weight:600}
+  #stageTable td[colspan]{white-space:normal}
+  #stageTable tr.seg-in{box-shadow:inset 3px 0 var(--up)}
+  #stageTable tr.seg-flow{box-shadow:inset 3px 0 var(--down)}
+  #stageTable tr:is(.seg-in,.seg-flow) td:first-child{box-shadow:none}
+  #monthlyTable tr.year-row{background:#f0f5ff}
+  .data-table td[data-label]:not([data-label=""]):before{content:attr(data-label);display:block;font-size:11px;color:var(--ink2);font-weight:400;margin-bottom:2px}
+  .stage-toolbar .lab:first-child:after{content:" · 下表金额单位为亿元"}
+
+}
+@media(max-width:360px){
+  #fundBreadth{font-size:10px}
+  #fundTable tr td:last-child{padding-right:0}
+  #fundTable .fund td:last-child small{white-space:normal}
+  #fundTable tr td.ft-name{padding-left:0}
+  .broad .tbl-scroll table td{font-size:12px}
+  .broad .fund small{font-size:10px}
+  .broad .switch{width:100%}
+  .tbl-scroll .data-table:is(#stageTable,#monthlyTable) td{font-size:12px}
+  #stageTable tbody td:first-child:not([colspan]){font-size:11px}
+}

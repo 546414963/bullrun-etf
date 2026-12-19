@@ -16,16 +16,21 @@ const PulseSignals = (() => {
   }
 
   function prepare({days, series, warmup, lookback, calibration}, codes) {
+    if (!(lookback>0 && calibration>0 && warmup>=Math.max(calibration,lookback) && days.length>warmup)) {
+      throw new Error('分时样本或窗口不足');
+    }
     const analysis = days.map(() => ({}));
     for (const c of codes) {
       const rows = series[c];
+      if (!rows || rows.length!==days.length) throw new Error('分时记录不完整');
       const adjacent = rows.map(r => r.a.map((_, j) => previousRatio(r.a, j)));
       for (let i = warmup; i < days.length; i++) {
         const r = rows[i], history = rows.slice(i - lookback, i);
         const prevLimit = p95(adjacent.slice(i - calibration, i));
         analysis[i][c] = r.a.map((amount, j) => {
           const values = history.map(v => v.a[j]).sort((a,b) => a-b);
-          const base = (values[lookback/2 - 1] + values[lookback/2]) / 2;
+          const base = (values[Math.floor((lookback-1)/2)] + values[Math.floor(lookback/2)]) / 2;
+          if (!(base>0)) throw new Error('分时基准成交额不足');
           return {c, j, amount, base, ratio: amount/base, prev: adjacent[i][j], prevLimit,
             dir: Math.sign(r.p[j+1] - r.p[j]), change: (r.p[j+1]/r.p[j] - 1)*100};
         });

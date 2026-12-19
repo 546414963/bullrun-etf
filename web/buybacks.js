@@ -57,7 +57,7 @@
     else if (failed.length) issues.push(issuers[k][0] + failed.join("、") + "未更新，保留上次记录");
     else if (Date.now() - Date.parse(item.checked) > 5*86400000) issues.push(issuers[k][0] + "已超过 5 天未检查");
   }
-  if (!checks.length) {
+  if (!checks.length || !names.some(k => histories[k].length)) {
     $("notice").textContent = "暂时没有可用的回购数据。";
     return;
   }
@@ -65,11 +65,12 @@
   $("notice").hidden = !issues.length;
   $("notice").textContent = issues.join("　");
   $("dashboard").hidden = false;
-  let selected = names.find(k => histories[k].length && k === location.hash.slice(1))
-    || names.find(k => histories[k].length);
+  const fromHash = () => names.find(k => histories[k].length && k === location.hash.slice(1).toUpperCase());
+  let selected = fromHash() || names.find(k => histories[k].length);
   let period = 1, range = 8, view = "peers", showTax = false;
-  const chart = echarts.init($("chart"));
-  new ResizeObserver(() => chart.resize()).observe($("chart"));
+  const chart = window.echarts?.init($("chart"));
+  if (chart) new ResizeObserver(() => chart.resize()).observe($("chart"));
+  else $("chart").textContent = "图表未加载，可在下方查看逐季明细。";
   // Each entry is a dated disclosure in millions of the issuer's currency.
   // Supplement the quarterly feeds with post-quarter disclosures and more precise filing tables.
   const skReport = "https://news.skhynix.com/en/q3-2026-business-results/";
@@ -143,14 +144,18 @@
   const times = Object.values(caps).map(capTime).sort();
   const span = times.length<2 || times[0]===times.at(-1) ? times[0] :
     times[0]+" – "+(times[0].slice(0,10)===times.at(-1).slice(0,10) ? times.at(-1).slice(11) : times.at(-1));
-  $("capDates").innerHTML = `<span>卡片日期为余额截至日</span><span>${span ? "市值快照（北京时间）"+span : "暂无市值快照"}</span>`;
-  $("issuers").innerHTML = names.map(k => {
+  $("capDates").innerHTML = `<span>日期为余额截至日</span><span>${span ? "市值快照（北京时间）"+span : "暂无市值快照"}</span>`;
+  // Scale all five bars against the highest comparable disclosed balance / market cap.
+  const proportions = names.map(k => validCap(caps[k]?.value) && latest[k] ? latest[k].value/caps[k].value : null);
+  const maxShare = Math.max(...proportions);
+  $("issuers").innerHTML = names.map((k,i) => {
     const entry = latest[k];
     return `<button data-value="${k}" ${histories[k].length ? "" : "disabled"}>
       <span class="issuerName"><strong>${issuers[k][0]}</strong><span class="ticker">${issuers[k][1]}</span>${entry?.plan ? `<span class="shortPlan">${entry.plan}已完成</span>` : ""}</span>
       <span class="available"><b>${money(entry?.value,k)}</b> ${unit(k)}</span>
       <span class="asAt">${entry?.plan ? `<span class="planName">${entry.plan} · </span>` : ''}${entry?.date || "尚无披露"}</span>
-      <span class="capShare">占市值 <em>${escape(share(entry?.value,caps[k]?.value))}</em></span></button>`;
+      <span class="capShare">占市值 <em>${escape(share(entry?.value,caps[k]?.value))}</em></span>
+      <span class="capBar" aria-hidden="true" style="visibility:${proportions[i]==null?"hidden":"visible"}"><i style="width:${maxShare?100*proportions[i]/maxShare:0}%"></i></span></button>`;
   }).join("");
 
   const extra = {
@@ -231,17 +236,17 @@
     if (hasTax) $("tax").onclick = () => { showTax = !showTax; draw(); $("tax").focus({preventScroll:true}); };
     const values = f => rows.map(r => amount(r[f],k));
     const bars = (f,name,color) => ({
-      name, type:"bar", data:values(f), barMaxWidth:38, barGap:"15%",
+      name, type:"bar", data:values(f), barMaxWidth:34, barGap:"15%",
       itemStyle:{color,borderRadius:[4,4,0,0]}, emphasis:{focus:"series"},
       labelLayout:{hideOverlap:true},
-      label:{show:rows.length<=8 && !enabled && valid, position:"top", color:"#344b74",fontSize:11,
+      label:{show:rows.length<=8 && !enabled && valid, position:"top", color:"#344b74",fontSize:12,
         formatter:p => p.value == null ? "" : number(p.value)}
     });
-    const series = [bars(field,metric,"#416ede")];
+    const series = [bars(field,metric,"#285bdb")];
     if (enabled) series.push(bars(tax,"员工代扣","#8da7bd"));
     const el = $("chart");
     el.setAttribute("aria-label",`${issuers[k][0]}${metric}，单位${unit(k)}，${rows[0].key} 至 ${last.key}，数值可查逐季明细`);
-    chart.setOption({
+    chart?.setOption({
       animation:false,
       grid:{left:8,right:12,top:29,bottom:10,containLabel:true},
       tooltip:{trigger:"axis",confine:true,transitionDuration:0,axisPointer:{type:"shadow",shadowStyle:{color:"#4875e210"}},
@@ -254,8 +259,10 @@
       xAxis:{type:"category",data:rows.map(r => fy(r.key)),axisTick:{show:false},axisLine:{lineStyle:{color:"#d6dfec"}},
         axisLabel:{fontSize:11,margin:11,color:"#607590",showMaxLabel:true,hideOverlap:true,formatter:s=>s.replace(" ","\n")}},
       yAxis:{type:"value",min:0,splitNumber:4,
-        axisLabel:{color:"#7486a0",fontSize:11,formatter:number},splitLine:{lineStyle:{color:"#e8eef6"}},axisLine:{show:false}},
-      graphic:k==="SK" && rows.slice(0,-1).every(r=>r.buy==null) ?
+        axisLabel:{color:"#7486a0",fontSize:11,formatter:number},splitLine:{lineStyle:{color:"#e8eef6",type:"dashed"}},axisLine:{show:false}},
+      graphic:!valid && !enabled ?
+        [{type:"text",left:"center",top:"44%",style:{text:"所选区间未披露完整回购金额",fill:"#70839b",backgroundColor:"#fff",padding:6}}] :
+        k==="SK" && rows.length>1 && rows.slice(0,-1).every(r=>r.buy==null) ?
         [{type:"text",left:"21%",top:"44%",style:{text:"此前各季未单列金额",fill:"#70839b",backgroundColor:"#fff",padding:6}}] : [],
       series
     },true);
@@ -265,7 +272,7 @@
     const history = view === "history", k = selected;
     const cols = history ? ["财季","季末日期","单季回购","同比","滚动四季","员工代扣","来源","季末剩余额度","占季末市值"]
       : ["公司","季末日期","近八季回购","单季回购","同比","滚动四季","单位","剩余回购额度","占市值"];
-    const lines = history ? [...histories[k]].reverse().filter(r=>r.buy!=null || r.tax!=null).map(r=>[
+    const lines = history ? [...histories[k]].reverse().filter(r=>r.buy!=null || r.tax!=null || balances[k].has(r.end)).map(r=>[
       fy(r.key),r.end,money(r.buy,k),pct(r.yoy),money(r.ttm,k),money(r.tax,k),source(r.url,"原文"),
       balances[k].has(r.end) ? source(balances[k].get(r.end).url,money(balances[k].get(r.end).value,k)) : "—",
       capCell(k,balances[k].get(r.end),true)
@@ -302,6 +309,10 @@
     history.replaceState(null,"","#"+k);
     render();
   }
+  window.addEventListener("hashchange", () => {
+    const k = fromHash();
+    if (k && k !== selected) { selected = k; render(); }
+  });
   for (const id of ["issuers","period","range","view"]) {
     $(id).onclick = e => {
       const value = e.target.closest("button")?.dataset.value;

@@ -119,11 +119,16 @@
         <div class="meter"><i style="width:${100*up/(count||1)}%"></i><i style="width:${100*down/(count||1)}%"></i></div>
         <div><span class="positive">申购 ${up}</span>持平 ${count-up-down}<span class="negative">赎回 ${down}</span></div></div>` : '');
   }
+  function dayMarker() {
+    return {silent:true,symbol:'none',label:{show:false},lineStyle:{color:'#566f99',type:'dashed',width:1},
+      data:[{xAxis:days[position]}]};
+  }
   function draw(instance, series, windowMonths, until, initial) {
     const compact = instance.getWidth() < 530;
-    const dates = days.slice(0,until+1);
-    const cutoff = DashboardDates.cutoff(days[until],windowMonths);
-    const start = cutoff ? Math.max(initial, dates.findIndex(d => d >= cutoff)) : initial;
+    const dates = days.slice(initial,until+1);
+    const end = windowMonths ? position : until;
+    const cutoff = DashboardDates.cutoff(days[end],windowMonths);
+    const start = cutoff ? Math.max(0, dates.findIndex(d => d >= cutoff)) : 0;
     const axis = {color:'#64748b',fontSize:compact?10:11,hideOverlap:true};
     function tick(v) {
       return Math.abs(v) >= 10000 ? (v/10000).toFixed(1)+'万' : v.toLocaleString('zh-CN',{maximumFractionDigits:3});
@@ -133,7 +138,7 @@
       grid:{top:17,bottom:58,left:3,right:4,containLabel:true},
       tooltip:{trigger:'axis',confine:true,axisPointer:{type:'shadow',shadowStyle:{color:'#6685b518'}},
         formatter:p => {
-          const i=p[0].dataIndex;
+          const i=initial+p[0].dataIndex;
           return '<b>'+days[i]+'</b><br>净申购　'+amount(series.net[i])+' 亿<br>规模　　'+fmt(series.sizes[i])+' 亿';
         }},
       xAxis:{type:'category',data:dates,axisLabel:{...axis,formatter:d=>d.slice(5)},axisTick:{show:false},
@@ -141,13 +146,14 @@
       yAxis:[{type:'value',splitNumber:4,axisLabel:{...axis,formatter:tick},
         splitLine:{lineStyle:{color:'#e8eef5',type:'dashed'}}},
         {type:'value',scale:true,splitNumber:4,axisLabel:{...axis,color:'#366eb3',formatter:tick},splitLine:{show:false}}],
-      dataZoom:[{type:'inside',startValue:start,endValue:until,zoomOnMouseWheel:'ctrl',moveOnMouseMove:!compact},
-        {type:'slider',startValue:start,endValue:until,height:19,bottom:9,showDetail:false,brushSelect:false,
+      dataZoom:[{type:'inside',startValue:start,endValue:end-initial,zoomOnMouseWheel:'ctrl',moveOnMouseMove:!compact},
+        {type:'slider',startValue:start,endValue:end-initial,height:19,bottom:9,showDetail:false,brushSelect:false,
           borderColor:'#dce6f0',fillerColor:'#397fcc20',handleSize:'115%'}],
-      series:[{name:'净申购',type:'bar',barMaxWidth:20,data:series.net.slice(0,until+1),
-        itemStyle:{color:p=>p.value>0?'#df5146':'#19a37b'}},
-        {name:'估算规模',type:'line',yAxisIndex:1,data:series.sizes.slice(0,until+1),
-        showSymbol:false,lineStyle:{width:2},itemStyle:{color:'#316dbb'}}]
+      series:[{name:'净申购',type:'bar',barMaxWidth:20,data:series.net.slice(initial,until+1),
+        markLine:instance===chart?dayMarker():undefined,
+        itemStyle:{color:p=>p.value>0?'#d73940':'#07866c'}},
+        {name:'估算规模',type:'line',yAxisIndex:1,data:series.sizes.slice(initial,until+1),
+        showSymbol:false,lineStyle:{width:2},itemStyle:{color:'#285bdb'}}]
     },true);
   }
   function spark(values) {
@@ -156,8 +162,18 @@
       values.map((v,i) => {
         if (!v) return '';
         const h = Math.max(1,16*Math.abs(v)/peak);
-        return '<rect width="3.4" x="'+(i*5)+'" y="'+(v>0?17-h:17)+'" height="'+h+'" fill="'+(v>0?'#df5146':'#19a37b')+'"/>';
+        return '<rect width="3.4" x="'+(i*5)+'" y="'+(v>0?17-h:17)+'" height="'+h+'" fill="'+(v>0?'#d73940':'#07866c')+'"/>';
       }).join('') + '</svg>';
+  }
+  function selectDay(i) {
+    renderDay(i);
+    const zoom=chart.getOption().dataZoom[0];
+    if (i<zoom.startValue || i>zoom.endValue) {
+      pressed('months',months);
+      draw(chart,totals,months,last,0);
+    } else {
+      chart.setOption({series:[{name:'净申购',markLine:dayMarker()}]});
+    }
   }
   function renderDay(i) {
     position = i;
@@ -173,6 +189,7 @@
     }
     const codes = visible.filter(c => row(c,i));
     codes.sort((a,b) => (scale(b,i) ?? -1) - (scale(a,i) ?? -1) || a.localeCompare(b));
+    const largest=codes.length?scale(codes[0],i):0;
     const badge = $('.data-date time');
     badge.dateTime = badge.textContent = days[i];
     $('#metrics').innerHTML = metrics(totals,codes,i);
@@ -189,7 +206,7 @@
       tr.dataset.code = c;
       tr.innerHTML = `<td><div class="fund"><b>${rank+1}</b><div><button type="button" data-code="${c}"></button>
         <small>${c}　${c.startsWith('5')?'沪':'深'}　${f.enhanced?'增强':'普通'}${core.includes(c)?'<em>重点</em>':''}</small></div></div></td>
-        <td data-label="规模 · 亿">${fmt(r[3])}</td><td data-label="份额 · 亿份">${fmt(r[0]/1e8)}</td>
+        <td data-label="规模 · 亿" class="size" style="--weight:${largest?r[3]*100/largest:0}%">${fmt(r[3])}</td><td data-label="份额 · 亿份">${fmt(r[0]/1e8)}</td>
         <td data-label="收盘 · 元">${fmt(r[1],3)}</td><td data-label="当日 · 亿">${amount(r[2])}</td>
         <td data-label="近 5 日 · 亿">${amount(rolling(recent,recent.length-1,5))}</td>
         <td data-label="近 20 日 · 亿">${amount(rolling(recent,recent.length-1,20))}</td>
@@ -221,7 +238,10 @@
     period=months;
     $('#fundTitle').textContent=funds[code].name+' · '+code+'　'+days[position];
     $('#detail').showModal();
-    if (!singleChart) singleChart=echarts.init($('#singleTrend'));
+    if (!singleChart) {
+      singleChart=echarts.init($('#singleTrend'));
+      singleChart.on('datazoom',()=>pressed('period',-1));
+    }
     singleChart.resize();
     drawSingle();
   }
@@ -235,17 +255,17 @@
     if (p.period) { period=Number(p.period); drawSingle(); }
     if (p.code) openFund(p.code);
     if (b.id==='close') $('#detail').close();
-    if (b.id==='previous') renderDay(position-1);
-    if (b.id==='next') renderDay(position+1);
-    if (b.id==='reset') renderDay(last);
+    if (b.id==='previous') selectDay(position-1);
+    if (b.id==='next') selectDay(position+1);
+    if (b.id==='reset') selectDay(last);
   });
-  $('#day').onchange=e=>renderDay(Number(e.target.value));
+  $('#day').onchange=e=>selectDay(Number(e.target.value));
   $('#detail').onclick=e=>{if(e.target===$('#detail')) $('#detail').close();};
   chart.getZr().on('click',e=>{
     const xy=[e.offsetX,e.offsetY];
     if (chart.containPixel({gridIndex:0},xy)) {
       const i=chart.convertFromPixel({xAxisIndex:0},xy[0]);
-      if (days[i]) renderDay(i);
+      if (days[i]) selectDay(i);
     }
   });
   chart.on('datazoom',()=>pressed('months',-1));

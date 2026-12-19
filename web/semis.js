@@ -8,11 +8,12 @@
   }
   const names = {SOX:"费城半导体",NVDA:"英伟达",AMD:"超微半导体",TSM:"台积电",AVGO:"博通",MU:"美光"};
   const ticks = d.market.tickers, stocks = Object.keys(names).slice(1);
-  const colors = ["#365ed4","#02968d","#e58434","#8854cd","#ca5475"];
+  const colors = ["#285bdb","#07866c","#d88223","#8055c3","#c24671"];
   const chips = ["H100","H200","B200","B300","MI300X"];
   const cloud = {MSFT:"微软", GOOGL:"谷歌", AMZN:"亚马逊", META:"Meta"};
   const entries = o => Object.entries(o).sort(([a],[b]) => a.localeCompare(b));
   const fmt = (n, digits=2) => Number.isFinite(n) ? n.toLocaleString("en-US", {minimumFractionDigits:digits,maximumFractionDigits:digits}) : "—";
+  const percent = n => Number.isFinite(n) ? fmt(n,1)+"%" : "—";
   function signed(n,unit="%",digits=2) {
     if(!Number.isFinite(n))return "—";
     if(Math.abs(n)<0.5*10**-digits)n=0;
@@ -30,8 +31,11 @@
     const plot=charts.get(target.id);
     if(!plot || plot.getWidth()===target.clientWidth && plot.getHeight()===target.clientHeight)return;
     plot.resize();
-    const n=plot.getOption().xAxis[0].data.length;
-    plot.setOption({xAxis:{axisLabel:{interval:interval(target.clientWidth,n)}}});
+    const option=plot.getOption(), n=option.xAxis[0].data.length;
+    const small = target.clientWidth < 400;
+    plot.setOption({grid:{top:option.legend[0].show?(small&&option.series.length>3?59:39):14},
+      legend:{itemGap:small?10:19,textStyle:{fontSize:small?11:12}},
+      xAxis:{axisLabel:{interval:interval(target.clientWidth,n)}}});
   }));
   function interval(width,n){
     return Math.max(0,Math.ceil(n/Math.max(2,Math.floor(width/90)))-1);
@@ -47,17 +51,17 @@
     const {unit="",dec=2,spark=false,legend=lines.length>1} = options;
     charts.get(id).setOption({
       animation:false, color:colors, textStyle:{fontFamily:"Segoe UI, Microsoft YaHei, sans-serif"},
-      grid:{left:2,right:12,top:legend?(small&&lines.length>3?68:45):14,bottom:8,containLabel:true},
+      grid:{left:2,right:9,top:legend?(small&&lines.length>3?59:39):14,bottom:8,containLabel:true},
       tooltip:{trigger:"axis",confine:true,renderMode:"richText",backgroundColor:"#fff",borderColor:"#dbe5f2",
         textStyle:{fontSize:12},axisPointer:{lineStyle:{color:"#8399b9",type:"dashed"}},
         valueFormatter:v=>Number.isFinite(v)?fmt(v,dec)+unit:"—"},
-      legend:{show:legend,top:0,left:0,itemGap:small?9:17,itemWidth:13,itemHeight:7,icon:"roundRect",textStyle:{fontSize:small?10:12,color:"#506581"}},
-      xAxis:{type:"category",data:days,boundaryGap:lines.some(l=>l.bar),axisLine:{lineStyle:{color:"#e0e8f0"}},
-        axisTick:{show:false},axisLabel:{color:"#71849d",fontSize:10,margin:10,formatter:fmtX,hideOverlap:true,
+      legend:{show:legend,top:0,left:0,itemGap:small?10:19,itemWidth:15,itemHeight:4,icon:"roundRect",textStyle:{fontSize:small?11:12,color:"#465d7b"}},
+      xAxis:{type:"category",data:days,boundaryGap:lines.some(l=>l.bar),axisLine:{onZero:false,lineStyle:{color:"#e0e8f0"}},
+        axisTick:{show:false},axisLabel:{color:"#5c7089",fontSize:11,margin:10,formatter:fmtX,hideOverlap:true,
           interval:interval(width,days.length),showMinLabel:true,showMaxLabel:true,
           alignMinLabel:"left",alignMaxLabel:"right"}},
       yAxis:{type:"value",scale:!lines.some(l=>l.bar),splitNumber:spark?2:4,
-        axisLabel:{fontSize:10,color:"#71849d",formatter:v=>v.toLocaleString("en-US",{maximumFractionDigits:3})+unit},
+        axisLabel:{fontSize:11,color:"#5c7089",formatter:v=>v.toLocaleString("en-US",{maximumFractionDigits:3})+unit},
         splitLine:{lineStyle:{color:"#e6ecf4",type:"dashed"}}},
       series:lines.map(({label,values,bar,color,dashed,fill},i)=>{
         const c=color||colors[i];
@@ -81,6 +85,10 @@
   }
 
   const state={ticker:"SOX",term:63,horizon:20,gpu:"spot",weeks:26,cash:4,macro:"rates",pos:"net"};
+  const eps=stocks.filter(k=>d.eps[k]);
+  const comparable=eps.filter(k=>Number.isFinite(d.eps[k].month));
+  const rising=comparable.filter(k=>d.eps[k].month>0);
+  const epsSummary=comparable.length ? rising.length+" / "+comparable.length+" 家" : "—";
   function quote() {
     const {ticker:k,term}=state, current=ticks[k];
     const closes=local?.quotes?.date===d.market.date?local.quotes.close:null;
@@ -92,15 +100,14 @@
     });
     $("priceInfo").innerHTML=kpis([
       [closes?(k==="SOX"?"收盘点位":"收盘价 / 美元"):"区间涨跌", closes?fmt(closes[k]):delta(lines[0].values.at(-1))],
-      ["20 日涨跌",delta(current.month)],["超额 / 20 日",signed(current.relative," pp")],["距近一年高点",signed(current.drawdown)]]);
+      ["20 日涨跌",delta(current.month)],["20 日超额",signed(current.relative,"")+" <small>百分点</small>"],["距近一年高点",signed(current.drawdown)]]);
     chart("priceChart",days,lines,{unit:"%"});
     $("priceText").textContent=`${days[0]} 至 ${days.at(-1)}，${k} ${signed(lines[0].values.at(-1))}，纳指 100 ${signed(lines[1].values.at(-1))}。近 252 个交易日收盘高点在 ${current.peak}。`;
     const e=d.eps[k];
-    const positive=Object.values(d.eps).filter(v=>v.month>0).length;
-    const direction=current.relative>=0?"领先":"落后于";
-    const thesis=k==="SOX" ? `跟踪的五家公司中，${positive} 家的下一财年盈利预期上调。下次财报可重点看云厂商的经营现金流能否覆盖资本开支。` :
+    const direction=current.relative===0?"与纳指 100 持平":`${current.relative>0?"领先":"落后于"}纳指 100 ${fmt(Math.abs(current.relative))} 个百分点`;
+    const thesis=k==="SOX" ? `下一财年盈利预期上调 ${epsSummary}。下次财报可重点看云厂商的经营现金流能否覆盖资本开支。` :
       e ? `${names[k]} 下一财年 EPS 预期近 30 天变化 ${signed(e.month)}。${current.month*e.month<0?"股价与盈利预期方向相反，下次财报需核对收入和毛利率指引。":"可对照下方同行修订幅度，判断变化是否出现在多家公司。"}` : "";
-    $("priceText").insertAdjacentHTML("beforeend",`<p class="brief"><b>观察</b>　近 20 日 ${k} ${direction}纳指 100 ${fmt(Math.abs(current.relative))} 个百分点。${thesis}</p>`);
+    $("priceText").insertAdjacentHTML("beforeend",`<p class="brief"><b>观察</b>　近 20 日 ${k} ${direction}。${thesis}</p>`);
     analogs();
   }
   function analogs() {
@@ -131,7 +138,14 @@
   if(Date.now()-Date.parse(d.market.date)>5*86400000) notices.push("最近收盘数据已超过 5 天，请检查更新时间。");
   $("notice").textContent=notices.join("　");
   $("notice").hidden=!notices.length;
-  control("tickers",Object.entries(names).map(([k,n])=>[k,`<span class="row"><strong>${k}</strong><small>${n}</small></span><span class="row"><small class="deltaLabel">日涨跌</small>${delta(ticks[k].day)}</span>`]),"SOX",v=>{state.ticker=v;quote();rentStudy()});
+  function sparkline(series) {
+    const values=series.slice(-21);
+    if(values.length<2 || !values.every(Number.isFinite))return "";
+    const min=Math.min(...values), span=Math.max(...values)-min;
+    const points=values.map((v,i)=>`${i*70/(values.length-1)},${span?22-20*(v-min)/span:12}`).join(" ");
+    return `<svg viewBox="-1 0 72 24" aria-hidden="true"><title>近 20 个交易日走势</title><polyline fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" points="${points}"/></svg>`;
+  }
+  control("tickers",Object.entries(names).map(([k,n])=>[k,`<span class="row"><strong>${k}</strong><small>${n}</small></span><span class="row" title="日涨跌幅 · 近 20 个交易日走势">${delta(ticks[k].day)}${sparkline(ticks[k].performance)}</span>`]),"SOX",v=>{state.ticker=v;quote();rentStudy()});
   control("priceTerm",[[21,"1个月"],[63,"3个月"],[126,"6个月"],[252,"1年"],[755,"3年"]],63,v=>{state.term=v;quote()});
   control("horizon",[[5,"5日"],[20,"20日"],[60,"60日"]],20,v=>{state.horizon=v;analogs()});
   quote();
@@ -228,8 +242,7 @@
   }
   usage();
 
-  const eps=stocks.filter(k=>d.eps[k]), rising=eps.filter(k=>d.eps[k].month>0);
-  const weak=eps.filter(k=>d.eps[k].month<=-5 && d.eps[k].breadth<0);
+  const weak=comparable.filter(k=>d.eps[k].month<=-5 && d.eps[k].breadth<0);
   const periods=[...new Set(eps.map(k=>d.eps[k].date))].sort();
   $("epsDate").textContent="下一财年 EPS · 采集于 "+periods.join(" / ");
   $("epsTable").innerHTML=table(["公司","目标财年","股价 20 日","EPS 7 日","EPS 30 日","EPS 90 日","修订广度",...(local?["EPS / 美元","上调 / 下调"]:[])],
@@ -241,7 +254,7 @@
     }));
   $("epsTable").querySelector("table").setAttribute("data-responsive-cards","");
   const divergence=eps.filter(k=>ticks[k].month<0 && d.eps[k].month>0);
-  $("epsRead").textContent=`${eps.length} 家中有 ${rising.length} 家的下一财年 EPS 预期在 30 天内上调。${divergence.length?divergence.join("、")+" 股价回落而预期上调，需区分估值收缩与盈利转弱。":""}${weak.length?"下调至少 5% 且修订广度为负的有 "+weak.join("、")+"。":"尚无公司同时出现下调至少 5% 和修订广度为负。"}`;
+  $("epsRead").textContent=comparable.length ? `${comparable.length} 家可比公司中有 ${rising.length} 家的下一财年 EPS 预期在 30 天内上调。${divergence.length?divergence.join("、")+" 股价回落而预期上调，需区分估值收缩与盈利转弱。":""}${weak.length?"下调至少 5% 且修订广度为负的有 "+weak.join("、")+"。":"可比数据中未见下调至少 5% 且修订广度为负的公司。"}` : "暂无可比较的 30 天 EPS 修订数据。";
 
   const companies=Object.keys(cloud), quarters=Object.keys(d.cloud.MSFT).filter(q=>companies.every(c=>d.cloud[c][q])).sort();
   function cashRow(qs,cs){
@@ -261,10 +274,11 @@
     $("cashTable").innerHTML=table(["公司","经营现金流","资本开支","自由现金流","占比"],
       [...companies,null].map(k=>{
         const [op,cap,free,pct]=k?cashRow(end,[k]):current;
-        return [k?`<a href="https://stockanalysis.com/stocks/${k.toLowerCase()}/financials/cash-flow-statement/?p=quarterly">${cloud[k]}</a>`:"合计",fmt(op,1),fmt(cap,1),fmt(free,1),fmt(pct,1)+"%"];
+        return [k?`<a href="https://stockanalysis.com/stocks/${k.toLowerCase()}/financials/cash-flow-statement/?p=quarterly">${cloud[k]}</a>`:"合计",fmt(op,1),fmt(cap,1),fmt(free,1),percent(pct)];
       }));
     const without=cashRow(end,companies.filter(c=>c!=="AMZN"))[2];
-    $("cashRead").textContent=`资本开支占经营现金流的 ${fmt(current[3],1)}%，同比变化 ${signed(current[3]-yearAgo[3]," 个百分点",1)}。剔除亚马逊后，其余三家自由现金流合计 ${fmt(without,1)} 亿美元。`;
+    const change=current[3]==null || yearAgo[3]==null ? null : current[3]-yearAgo[3];
+    $("cashRead").textContent=`资本开支占经营现金流的比例为 ${percent(current[3])}，同比变化 ${signed(change," 个百分点",1)}。剔除亚马逊后，其余三家自由现金流合计 ${fmt(without,1)} 亿美元。`;
   }
   control("cashMode",[[4,"滚动四季"],[1,"单季"]],4,v=>{state.cash=v;cash()});
   cash();
@@ -292,8 +306,8 @@
   const ttm=cashRow(quarters.slice(-4),companies);
   $("signals").innerHTML=[
     ["gpu","B200 按需租金",signed(gpuChange("B200",0)),"近 4 周 · "+dayPlus(gpuDate,6).slice(5)],
-    ["eps","EPS 预期上调",rising.length+" / "+eps.length+" 家","下一财年 · 近 30 日"],
-    ["cloud","资本开支占比",fmt(ttm[3],1)+"%","滚动四季 · "+quarters.at(-1)],
+    ["eps","EPS 预期上调",epsSummary,"下一财年 · 近 30 日"],
+    ["cloud","资本开支占比",percent(ttm[3]),"滚动四季 · "+quarters.at(-1)],
     ["macro","10 年实际利率",fmt(rates.at(-1)[1])+"%",signed(diff(rates,20)*100," bp",0)+" · 近 20 期"],
     ["funds","杠杆基金净持仓",fmt(long-short,0)+" 张","纳指期货 · "+lastDate.slice(5)]
   ].map(([link,title,val,note])=>`<a href="#${link}"><span>${title}</span><strong>${val}</strong><small>${note}</small></a>`).join("");

@@ -1,29 +1,26 @@
-.balanceHead{margin:20px 0 10px;gap:3px 12px}
+.balance.panel{padding:0;overflow:hidden}
+.balanceHead{padding:15px 20px 12px;gap:4px 15px}
 .balanceHead h2{font-size:17px}
 #balanceTotal{font-size:12px;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 14px}
 #balanceTotal b{font-size:14px;color:#1b407a;white-space:nowrap}
-#capDates{font-size:12px;color:var(--muted);margin:8px 0 0;line-height:1.65;display:flex;gap:0 12px;flex-wrap:wrap}
-#issuers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;scroll-margin-top:12px}
-#issuers button{background:white;border:1px solid #dce5ef;padding:13px 16px;border-radius:11px;text-align:left;box-shadow:0 2px 5px #173d6a06}
+#capDates{font-size:12px;color:var(--muted);padding:9px 20px;line-height:1.65;display:flex;gap:0 12px;flex-wrap:wrap}
+#issuers{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));scroll-margin-top:12px;gap:1px;background:var(--line);border-block:1px solid var(--line)}
+#issuers button{background:white;padding:13px 20px;text-align:left}
 #issuers .issuerName{display:flex;align-items:baseline;justify-content:space-between;gap:2px 5px;flex-wrap:wrap;color:inherit}
-#issuers .available{display:block;margin:8px 0 3px;white-space:nowrap}
-#issuers .available b{color:#193e92;font-size:24px;letter-spacing:-.02em;margin-right:2px}
-#issuers .asAt{display:block;letter-spacing:0;white-space:nowrap}
+#issuers .available{display:block;margin:6px 0 1px;white-space:nowrap}
+#issuers .available b{color:var(--ink);font-size:26px;letter-spacing:-.02em;margin-right:3px;line-height:1.3}
+#issuers .asAt{display:block;white-space:nowrap}
 #issuers .shortPlan{display:none}
-#issuers .capShare{display:flex;align-items:center;justify-content:space-between;gap:2px 5px;margin-top:10px;padding-top:7px;border-top:1px solid #dfe7f1}
-.capShare em,.capMain em{font-size:17px;font-weight:700;font-style:normal;color:#067265}
-#issuers [aria-pressed=true] .capShare{border-color:#ffffff38}
-#issuers [aria-pressed=true] .capShare em{color:#9df0dd}
-#issuers [aria-pressed=true] .available b{color:white}
-#issuers button:hover{border-color:#799cec}
+#issuers .capShare{display:flex;align-items:center;justify-content:space-between;gap:3px;margin-top:9px}
+.capShare em,.capMain em{font-size:17px;font-weight:650;font-style:normal;color:var(--teal)}
 #issuers strong{font-size:15px}
-#issuers span{font-size:12px;color:#60748f;letter-spacing:.02em}
-#issuers button[aria-pressed=true]{background:#1c3876;border-color:#1c3876;color:white}
-#issuers [aria-pressed=true] span{color:#d0ddff}
+#issuers span{font-size:12px;color:var(--muted)}
+#issuers .capBar{display:block;height:4px;margin:5px 0 3px;background:#e8eef6;border-radius:3px}
+.capBar i{display:block;height:100%;background:#229b84;border-radius:3px}
 button:disabled{opacity:.5;cursor:default}
-.trend{display:flex;flex-direction:column}
-#figures{display:grid;grid-template-columns:1.3fr 1fr 1fr;margin:22px 0;gap:12px}
-#figures div+div{border-left:1px solid var(--line);padding-left:20%}
+.trend{display:flex;flex-direction:column;min-width:0}
+#figures{display:grid;grid-template-columns:1fr 1fr 1fr;margin:19px 0;gap:12px}
+#figures div+div{border-left:1px solid var(--line);padding-left:13%}
 #figures span{display:block;color:var(--muted);font-size:13px}
 #figures strong{display:block;font-size:clamp(22px,2vw,30px);letter-spacing:-.02em}
 #figures div:first-child strong{color:#254fbd}
@@ -38,17 +35,17 @@ button:disabled{opacity:.5;cursor:default}
 #range{gap:4px}
 #range button{padding:4px 8px;border-radius:6px}
 #range button:hover,#range button[aria-pressed=true]{color:#2452bc;background:#ecf3ff}
-#chart{height:245px;min-width:0;overflow:hidden}
+#chart{height:255px;flex:1 0 245px;max-height:345px;min-width:0;overflow:hidden}
 #chartNote{padding-top:10px;border-top:1px solid #edf1f6;margin-top:auto}
 .plan p,.methods p{font-size:13px;line-height:1.75;color:#506481}
-#highlight{padding:15px 17px 16px;background:linear-gradient(117deg,#edf4ff,#f4f8ff);border-radius:11px;margin-top:17px}
+#highlight{padding:13px 0;border-block:1px solid var(--line);margin-top:14px}
 #highlight b{font-size:14px;color:#32528a}
 #highlight .subsequent{color:#93530e;margin-top:4px}
-#highlight .major{color:#193e92;font-weight:700;font-size:32px;line-height:1.45;margin:5px 0}
+#highlight .major{color:var(--blue);font-weight:700;font-size:32px;line-height:1.45;margin:5px 0}
 .major span{font-size:14px}
 .capMain,.capDetail{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:2px 6px;color:#506481;font-size:12px}
 .capMain em{font-size:20px;margin-left:3px}
-.capDetail{border-top:1px solid #d7e2f3;padding-top:8px;margin:3px 0 10px}
+.capDetail{padding-top:2px;margin:3px 0 10px}
 .capDetail b{white-space:nowrap}
 #highlight .capDetail b{font-size:13px}
 #timeline ul{list-style:none;padding:0;margin:0 0 0 4px}
@@ -99,26 +96,32 @@ button:disabled{opacity:.5;cursor:default}
  #issuers .capShare em{font-size:15px}
 }
 @media(min-width:861px) and (max-width:920px){
- #issuers{gap:7px}
  #issuers button{padding-inline:6px}
  #issuers .asAt,#issuers .planName{font-size:10px}
 }
 @media(max-width:830px){
- #issuers{gap:6px;grid-template-columns:repeat(6,minmax(0,1fr))}
- #issuers button{padding:9px 4px;text-align:center}
- #issuers .issuerName{align-items:center}
- #issuers .available{margin:4px 0 1px}
- #issuers .available b{display:block;font-size:19px}
- #issuers .capShare{margin:7px 3px 0;padding-top:5px;justify-content:center}
- #issuers strong{font-size:13px}
- #issuers span{font-size:10px}
- #issuers button:nth-child(n+4){grid-column:span 3}
- #issuers button{grid-column:span 2}
+ .balanceHead{padding:12px}
+ #capDates{padding:8px 12px}
+ #issuers{grid-template-columns:1fr}
+ #issuers button{padding:9px 12px;display:grid;grid-template-columns:1.1fr 1.3fr 1fr;align-items:center;column-gap:6px}
+ #issuers button[aria-pressed=true]{box-shadow:inset 3px 0 var(--blue)}
+ #issuers .issuerName{grid-row:1/3;align-self:center}
+ #issuers .available{grid-column:2;grid-row:1;margin:0;text-align:right}
+ #issuers .available b{font-size:17px}
+ #issuers .capShare{grid-row:1;grid-column:3;margin:0;justify-content:flex-end}
+ #issuers .capBar{grid-row:2;grid-column:3;margin:0 0 0 auto;width:85%}
+ #issuers .asAt{grid-column:2;grid-row:2;text-align:right}
+ #issuers strong{font-size:14px}
+ #issuers span{font-size:11px}
+ #issuers .planName{display:none}
+ #issuers .shortPlan{display:block}
+ #issuers .ticker:has(+.shortPlan){display:none}
+ #issuers .capShare em{font-size:15px}
  #figures{margin:16px 0;gap:5px;grid-template-columns:1.22fr 1fr 1fr}
  #figures div+div{padding-left:9%}
  #figures span{font-size:11px}
  #figures strong{font-size:clamp(16px,4.2vw,22px)}
- #chart{height:218px}
+ #chart{height:228px;flex-basis:228px}
  .switch button{padding:5px 7px}
  #legends{gap:10px}
  #range{gap:1px}
@@ -151,18 +154,19 @@ button:disabled{opacity:.5;cursor:default}
 @media(max-width:450px){
  #range{margin-left:auto}
  #figures span{font-size:10.5px}
- #highlight{padding:12px}
  #highlight .major{font-size:26px}
  #issuers .asAt{font-size:10px}
  #issuers .available b{font-size:17px}
- #issuers button{padding:8px 2px}
+ #issuers button{padding:9px 10px;grid-template-columns:1fr 1.28fr 1.1fr}
  #balanceTotal,#capDates{font-size:11px}
  #balanceTotal b{font-size:12px}
- #issuers .capShare{flex-direction:column;gap:0}
+ #issuers .capShare{font-size:10px}
  .capMain em{font-size:17px}
 }
 @media(max-width:375px){
- #issuers strong{font-size:11px}
+ #issuers strong{font-size:12px}
+ #issuers button{padding:8px;column-gap:3px}
+ #issuers .capShare em{font-size:13px}
  #issuers .shortPlan{display:inline}
  #issuers .ticker:has(+.shortPlan),#issuers .planName{display:none}
  #issuers .available b{font-size:15px}

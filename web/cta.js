@@ -17,7 +17,7 @@
     const n = Number(x.toFixed(digits));
     return (n > 0 ? '+' : n < 0 ? '−' : '') + number(Math.abs(n),digits) + unit;
   }
-  const tone = x => x > .04999 ? 'positive' : x < -.04999 ? 'negative' : '';
+  const tone = (x, digits=1) => Math.abs(x) >= .5 * 10**-digits ? (x > 0 ? 'positive' : 'negative') : '';
   const meter = x => `<div class="meter" aria-hidden="true"><i class="${tone(x)}" style="width:${Math.abs(x)/2}%;left:${50+Math.min(x,0)/2}%"></i></div>`;
   function active(id, key, value) {
     $(id).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset[key] === value));
@@ -32,17 +32,17 @@
   $('markets').innerHTML = Object.entries(names).map(([k,name]) => {
     const r = tickers[k];
     return `<button data-code="${k}"><span><b>${k}</b>${name}</span>
-      <span><strong>${number(r.price,2)}</strong><em class="${tone(r.change)}">${signed(r.change,2)}</em></span>
+      <span><strong>${number(r.price,2)}</strong><em class="${tone(r.change,2)}">${signed(r.change,2)}</em></span>
       <span>趋势强度<b class="${r.direction}">${states[r.direction]} ${score(r.trend.at(-1))}</b></span></button>`;
   }).join('');
 
   function overview(r) {
     const trend = r.trend.at(-1);
-    $('lastPrice').innerHTML = `收盘 <b>${number(r.price,2)}</b> <em class="${tone(r.change)}">${signed(r.change,2)}</em>`;
+    $('lastPrice').innerHTML = `收盘 <b>${number(r.price,2)}</b> <em class="${tone(r.change,2)}">${signed(r.change,2)}</em>`;
     $('position').innerHTML = `<div class="between"><h2>${code} · 趋势强度</h2>
       <b class="badge ${r.direction}">${states[r.direction]}</b></div>
       <strong>${score(trend)}</strong>
-      ${meter(trend)}<div class="between"><span>空 −100</span><span>0</span><span>多 +100</span></div>
+      ${meter(trend)}<div class="between"><span>−100 空</span><span>0</span><span>多 +100</span></div>
       <div class="metrics"><div>模拟净仓位<b>${signed(r.net)}</b></div>
       <div>5 日仓位变化<b>${score(r.week)}<small> 个百分点</small></b></div>
       <div>年化波动率<b>${number(r.vol)}%</b></div><div>风险缩放<b>${r.scale == null ? '—' : number(r.scale,2)+'×'}</b></div></div>`;
@@ -51,8 +51,8 @@
         const ma = r.averages[i];
         return `<div class="leg">
           <div><b>${['短期','中期','长期'][i]}</b><small>${ma.days} 日线</small></div>
-          <div class="signal"><b class="${tone(s.signal)}">${s.signal > .05 ? '多' : s.signal < -.05 ? '空' : '平'} ${number(Math.abs(s.signal))}</b>${meter(s.signal)}</div>
-          <b>${number(ma.value,2)}</b><b class="${tone(ma.gap)}">${signed(ma.gap,2)}</b>
+          <div class="signal"><b class="${tone(s.signal)}">${s.signal >= .05 ? '多' : s.signal <= -.05 ? '空' : '平'} ${number(Math.abs(s.signal))}</b>${meter(s.signal)}</div>
+          <b>${number(ma.value,2)}</b><b class="${tone(ma.gap,2)}">${signed(ma.gap,2)}</b>
         </div>`;
       }).join('');
     const count = r.averages.filter(ma=>ma.gap<0).length;
@@ -107,7 +107,8 @@
     $('projection').innerHTML = ['5','21'].map(h => {
       const p = tickers[code].scenarios[h].custom[move+20];
       return `<span>${h} 日后净仓 <b class="${tone(p.exposure)}">${signed(p.exposure)}</b>
-        <small>变化 ${band(p)} 个百分点</small></span>`;
+        <small>变化中位数 ${score(p.delta)} 个百分点</small>
+        <small>25–75 分位 ${band(p)}</small></span>`;
     }).join('');
   }
 
@@ -175,13 +176,13 @@
     const lines = {type:'line', showSymbol:false, lineStyle:{width:2}, emphasis:{disabled:true}};
     const label = {fontSize:11, color:'#526984', hideOverlap:true};
     plot.setOption({
-      animation:false, color:['#173e71','#be8324'],
-      legend:{top:5,itemWidth:13,itemGap:10,textStyle:{color:'#38516e',fontSize:11}},
+      animation:false, color:['#285bdb','#07866c','#bd7c17'],
+      legend:{top:5,itemWidth:13,itemGap:10,itemHeight:4,icon:'roundRect',textStyle:{color:'#38516e',fontSize:11}},
       tooltip:{trigger:'axis', confine:true, renderMode:'richText', axisPointer:{type:'line'}},
       grid:{top:48,left:6,right:6,bottom:65,containLabel:true},
       xAxis:{type:'category', boundaryGap:false, data:days, axisLabel:{...label,formatter:v=>v.slice(2).replaceAll('-','/')}, axisTick:{show:false}, axisLine:{onZero:false,lineStyle:{color:'#d5deea'}}},
       yAxis:[
-        {type:'value', min:-100,max:100,interval:50,axisLabel:label,splitLine:{lineStyle:{color:'#e3ebf1'}}},
+        {type:'value', min:-100,max:100,interval:50,axisLabel:label,splitLine:{lineStyle:{color:'#e3ebf1',type:'dashed'}}},
         {type:'value',scale:true,axisLabel:label,splitLine:{show:false}}
       ],
       dataZoom:[{...zoom,type:'inside',zoomOnMouseWheel:true,preventDefaultMouseMove:false},
@@ -192,12 +193,12 @@
       series:[
         {...lines,name:'趋势强度',data:r.trend,tooltip:{valueFormatter:score},
           markArea:{silent:true,data:[
-            [{yAxis:0,itemStyle:{color:'#1186720a'}},{yAxis:100}],
+            [{yAxis:0,itemStyle:{color:'#07866c08'}},{yAxis:100}],
             [{yAxis:-100,itemStyle:{color:'#cf433c0a'}},{yAxis:0}]
           ]},
           markLine:{silent:true,symbol:'none',label:{show:false},lineStyle:{color:'#8293aa',type:'dashed'},data:[{yAxis:0}]}},
-        {...lines,name:'模拟净仓',data:r.exposure,lineStyle:{color:'#249688',width:1.6,type:'dashed'},itemStyle:{color:'#249688'},tooltip:{valueFormatter:v=>signed(v)}},
-        {...lines,name:code+' 指数',itemStyle:{color:'#be8324'},yAxisIndex:1,data:r.performance.map(x => 100*x/base),lineStyle:{width:1.6},tooltip:{valueFormatter:v=>number(v,2)}}
+        {...lines,name:'模拟净仓',data:r.exposure,lineStyle:{color:'#07866c',width:1.9,type:'dashed'},itemStyle:{color:'#07866c'},tooltip:{valueFormatter:v=>signed(v)}},
+        {...lines,name:code+' 指数',itemStyle:{color:'#bd7c17'},yAxisIndex:1,data:r.performance.map(x => 100*x/base),lineStyle:{width:1.6},tooltip:{valueFormatter:v=>number(v,2)}}
       ]
     }, true);
     view(start,end);
@@ -288,7 +289,7 @@
       xAxis:{type:'category',data:dates,boundaryGap:false,axisLine:{onZero:false,lineStyle:{color:'#d9e3ec'}},axisTick:{show:false},axisLabel:{...label,formatter:v=>v.slice(2).replaceAll('-','/')}},
       yAxis:{type:'value',axisLabel:{...label,formatter:'{value}%'},splitNumber:4,splitLine:{lineStyle:{color:'#e8edf4'}}},
       series:[{name:'净持仓占比',type:'line',showSymbol:false,data:dates.map(d=>ratio(rows[d])),
-        lineStyle:{color:'#226ca3',width:1.8},areaStyle:{color:'#2871ad16'},
+        lineStyle:{color:'#285bdb',width:1.8},areaStyle:{color:'#285bdb11'},
         markLine:{silent:true,symbol:'none',label:{show:false},lineStyle:{color:'#8596ab',type:'dashed'},data:[{yAxis:0}]}}]
     },true);
   }
@@ -305,7 +306,7 @@
       </article><article><div class="between">
       <h3><a href="https://portal.barclayhedge.com/cgi-bin/indices/displayHfIndex.cgi?indexCat=SG-Prime-Services-Indices&amp;indexName=SG-Trend-Index">SG Trend · 预估收益</a></h3>
         <span>${date || '暂无数据'}${stale('sg')}</span></div>
-      ${date ? `<div class="pair">${metric('本月以来',signed(month,2),tone(month))}${metric('今年以来',signed(year,2),tone(year))}</div>` : ''}
+      ${date ? `<div class="pair">${metric('本月以来',signed(month,2),tone(month,2))}${metric('今年以来',signed(year,2),tone(year,2))}</div>` : ''}
       </article>`;
   }
 

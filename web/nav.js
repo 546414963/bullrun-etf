@@ -11,11 +11,12 @@
 
   /* 内嵌 SVG 图标（零外部资源依赖）。stroke="currentColor" 继承父级 var(--nav-item-color) 配色 */
   var ICONS={
+    gauge:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 18a9.5 9.5 0 1 1 18 0M12 15l5-6M5 11l1 .5M12 6v1.5M19 12l-1 .5"/><circle cx="12" cy="15" r="1.5"/></svg>',
     cta:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18M6 9V4m6 11v5m6-11V2"/><path d="m3 6 3-3 3 3m0 12 3 3 3-3"/></svg>',
     chip:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3M9 9h6v6H9z"/></svg>',
     etf:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18.5h18"/><path d="m4.5 14.5 4.7-5 3.5 2.8L20 5.5"/><path d="M15.4 5.5H20V10"/></svg>',
     nasdaq:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.3 2.4 3.4 5.3 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.3-3.4-8.5S9.7 5.9 12 3.5Z"/></svg>',
-    industry:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 20.5h18"/><path d="M4 20.5V10l5 3V10l5 3V6l6 3.5v11"/><path d="M8 17h1M12 17h1M16 17h1"/></svg>',
+    futures:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5l6 4 6-2 6 4M3 13l6 4 6-2 6 4"/><path d="M3 8v2m18 4v2"/></svg>',
     aluminum:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.6 12 4l8 4.6-8 4.5-8-4.5Z"/><path d="m4 13.1 8 4.5 8-4.5"/><path d="m4 17.5 8 4.5 8-4.5"/></svg>',
     coal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 20 7.6v8.8L12 21l-8-4.6V7.6L12 3Z"/><path d="m8.2 9.4 3.8-2.3 3.8 2.3L12 16.7l-3.8-7.3Z"/><path d="m8.2 9.4 3.8 2 3.8-2"/></svg>',
     ludinggong:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5 15 8l6.5.8-4.9 4.5 1.5 6.4L12 16l-6.1 3.7 1.5-6.4L2.5 8.8 9 8Z"/></svg>',
@@ -23,16 +24,15 @@
   };
 
   var NAV_CONFIG = [
-    {id:'etf',      label:'宽基指数ETF', color:'#8b7cff', icon:ICONS.etf, route:'official.html',
+    {id:'etf',      label:'宽基指数ETF', short:'宽基ETF', color:'#8b7cff', icon:ICONS.etf, route:'official.html',
      match:['official.html','official-v2.html','etf.html','csi500.html','csi1000.html','chinext.html','star50.html']},
     {id:'nasdaq',   label:'纳指ETF', color:'#1fc7b0', icon:ICONS.nasdaq, route:'nasdaq.html',
      match:['nasdaq.html']},
-    {id:'semis', label:'美股半导体', color:'#3b68da', icon:ICONS.chip, route:'semis.html', match:['semis.html','buybacks.html']},
-    {id:'cta', label:'CTA 趋势仓位', color:'#0b8b83', icon:ICONS.cta, route:'cta.html', match:['cta.html']},
-    {id:'feargreed', label:'恐慌与贪婪', color:'#f59042', icon:ICONS.etf, route:'fear-greed.html',
+    {id:'semis', label:'美股半导体', short:'半导体', color:'#3b68da', icon:ICONS.chip, route:'semis.html', match:['semis.html','buybacks.html']},
+    {id:'cta', label:'CTA 趋势仓位', short:'CTA', color:'#0b8b83', icon:ICONS.cta, route:'cta.html', match:['cta.html']},
+    {id:'feargreed', label:'恐慌与贪婪', short:'恐慌贪婪', color:'#f59042', icon:ICONS.gauge, route:'fear-greed.html',
      match:['fear-greed.html','fear-greed-history.html']},
-    {id:'industry', label:'行业ETF', color:'#e0457b', icon:ICONS.industry, route:'industry_metal.html',
-     match:['industry_metal.html','industry_power.html','industry_coal.html']},
+    {id:'futures', label:'股指期货贴水', short:'期指贴水', color:'#336acf', icon:ICONS.futures, route:'futures.html', match:['futures.html']},
   ];
 
   var KEY_COLLAPSE='sideNav.collapsed';
@@ -54,7 +54,8 @@
       : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/><path d="m10 6-6 6 6 6"/></svg>';
   }
 
-  var narrow = window.matchMedia('(max-width:860px)');
+  var legacyLayout = document.body.classList.contains('pulse');
+  var narrow = window.matchMedia(legacyLayout ? '(max-width:860px)' : '(max-width:1024px)');
   var collapsed = narrow.matches || lsGet(KEY_COLLAPSE)==='1';
 
   function currentId(){
@@ -68,13 +69,14 @@
 
   function buildNav(){
     var nav=document.createElement('aside'); nav.id='sideNav';
+    nav.setAttribute('role','navigation');
+    nav.setAttribute('aria-label','主导航');
     var cur=currentId();
     var activeItem=null;
     NAV_CONFIG.forEach(function(it){ if(it.id===cur) activeItem=it; });
     if(!activeItem) activeItem=NAV_CONFIG[0];
 
-    /* 浏览器标签页图标（标题前 favicon）跟随当前一级菜单；
-       行业ETF 菜单用 SVG，转成 data URI 作图标 */
+    /* 浏览器标签页图标跟随当前一级菜单。 */
     var favicon=document.createElement('link');
     favicon.rel='icon';
     favicon.type='image/svg+xml';
@@ -88,12 +90,20 @@
 
     var head='<div class="nav-head">'
       + '<div class="nav-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:22px;height:22px;color:#fff;"><path d="M3 18.5h18"/><path d="m4.5 14.5 4.7-5 3.5 2.8L20 5.5"/><path d="M15.4 5.5H20V10"/></svg></div>'
-      + '<div class="nav-brand"><b>CycWatch</b><small>市场周期监控</small></div>'
+      + '<div class="nav-brand"><b>市场周期监控</b></div>'
       + '<button type="button" class="nav-toggle" id="navToggle" title="收起 / 展开导航" aria-label="收起 / 展开导航">'+toggleSvg()+'</button>'
       + '</div>';
     var scroll='<div class="nav-scroll">';
-    NAV_CONFIG.forEach(function(it){
-      var icon=it.icon||'';
+    var menu=NAV_CONFIG;
+    if(!legacyLayout){
+      var order=['feargreed','cta','semis','etf','nasdaq','futures'];
+      menu=order.map(function(id){return NAV_CONFIG.find(function(it){return it.id===id;});});
+    }
+    menu.forEach(function(it){
+      if(!legacyLayout && (it.id==='feargreed'||it.id==='etf')){
+        scroll+='<div class="nav-section">'+(it.id==='feargreed'?'美股市场':'境内市场')+'</div>';
+      }
+      var icon=legacyLayout && it.id==='feargreed' ? ICONS.etf : it.icon||'';
       var style=' style="--nav-item-color:'+it.color+';--nav-item-bg:'+rgba(it.color,.14)+'"';
       if(it.children && it.children.length){
         /* 可折叠分组：子项命中时父项高亮，默认展开 */
@@ -119,14 +129,33 @@
       }
       var active=(it.id===cur);
       var href=it.route ? it.route : 'javascript:void(0)';
+      var title=it.label;
       scroll+='<a class="nav-item'+(active?' active':'')+(it.highlight?' nav-highlight':'')+'" href="'+href+'" data-id="'+it.id+'"'
+        + ' data-short="'+(it.short||it.label)+'" aria-label="'+title+'"'+(active?' aria-current="'+(file()===normRoute(href)?'page':'location')+'"':'')
         + (it.external?' target="_blank" rel="noopener noreferrer"':'')
-        + (it.route?'':' data-placeholder="1"')+' title="'+it.label+'"'+style+'>'
+        + (it.route?'':' data-placeholder="1"')+' title="'+title+'"'+style+'>'
         + '<span class="nav-icon">'+icon+'</span>'
         + '<span class="nav-label">'+it.label+'</span></a>';
     });
+    if(!legacyLayout){
+      scroll+='<div class="nav-shortcuts"><div class="nav-section">快捷访问</div>';
+      [['fear-greed-history','恐贪历史数据'],['buybacks','半导体股票回购'],['official-v2','分时监控 V2.1']].forEach(function(item){
+        scroll+='<a href="'+item[0]+'.html"'+(file()===item[0]?' aria-current="page"':'')+'>'+item[1]
+          +'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8"/></svg></a>';
+      });
+      scroll+='</div>';
+    }
     scroll+='</div>';
     nav.innerHTML=head+scroll;
+    if(!legacyLayout){
+      var logo=document.createElement('a');
+      logo.href='fear-greed.html';
+      logo.className='home-link';
+      logo.setAttribute('aria-label','市场周期监控首页');
+      var brand=nav.querySelector('.nav-brand');
+      brand.before(logo);
+      logo.append(nav.querySelector('.nav-logo'),brand);
+    }
     document.body.insertBefore(nav, document.body.firstChild);
 
     var toast=document.createElement('div'); toast.id='navToast'; document.body.appendChild(toast);
@@ -144,7 +173,7 @@
      已有容器的页面（price/index 等）不动；只处理 fund-table/data-table/pcf-table 等动态表。 */
   function wrapTables(){
     document.querySelectorAll('table').forEach(function(t){
-      if(t.parentNode && t.parentNode.classList && t.parentNode.classList.contains('tbl-scroll')) return;
+      if(t.closest('.tbl-scroll,.history-data-table-wrap')) return;
       var box=document.createElement('div');
       box.className='tbl-scroll';
       t.parentNode.insertBefore(box,t);
@@ -391,11 +420,17 @@
       if(Date.now()-t0<duration) requestAnimationFrame(step);
     })();
   }
-  function applyCollapse(){
+  var transitionTimer;
+  function applyCollapse(animate){
+    var moving=animate && !narrow.matches && !window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+    clearTimeout(transitionTimer);
+    document.body.classList.toggle('nav-animating',!!moving);
+    if(moving) transitionTimer=setTimeout(function(){document.body.classList.remove('nav-animating');},260);
     document.body.classList.toggle('nav-collapsed', collapsed);
     var t=document.getElementById('navToggle');
     if(t){ t.innerHTML=toggleSvg(); t.setAttribute('aria-expanded',String(!collapsed)); }
-    fireResize(280);
+    // 初始化和移动端覆盖式菜单不改变内容宽度动画，避免所有图表逐帧重绘。
+    fireResize(moving ? 250 : 0);
   }
 
   function bind(){
@@ -403,7 +438,7 @@
     if(toggle) toggle.addEventListener('click',function(){
       collapsed=!collapsed;
       if(!narrow.matches) lsSet(KEY_COLLAPSE, collapsed?'1':'0');
-      applyCollapse();
+        applyCollapse(true);
     });
     narrow.addEventListener('change',function(){
       collapsed=narrow.matches || lsGet(KEY_COLLAPSE)==='1';
@@ -438,6 +473,9 @@
     });
   }
 
-  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',function(){buildNav();bind();applyCollapse();wrapTables();bindTableFit();watchTables();scheduleFit();initCenterRight();});
-  else { buildNav(); bind(); applyCollapse(); wrapTables(); bindTableFit(); watchTables(); scheduleFit(); initCenterRight(); }
+  function initialize(){
+    buildNav();bind();applyCollapse(legacyLayout);wrapTables();bindTableFit();watchTables();scheduleFit();initCenterRight();
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',initialize);
+  else initialize();
 })();

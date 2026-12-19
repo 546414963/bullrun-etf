@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; connect-src 'self' https://futsseapi.eastmoney.com https://web.ifzq.gtimg.cn; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'">
+<title>股指期货贴水</title>
+<link rel="stylesheet" href="nav.css?v=4">
+<link rel="stylesheet" href="dashboard.css?v=2">
+<link rel="stylesheet" href="terminal.css?v=2">
+<link rel="stylesheet" href="futures.css?v=1">
+</head>
+<body class="futures">
+<main class="wrap">
+  <header>
+    <h1>股指期货贴水</h1>
+    <p>现货指数 − 期货价格 <span class="key positive">正值贴水</span><span class="key negative">负值升水</span></p>
+    <div class="data-date">行情日期<time id="asof">—</time></div>
+  </header>
+  <div id="error" role="alert" hidden>行情存档无法读取，请刷新页面重试。</div>
+  <section class="panel overview">
+    <div class="bar">
+      <div class="heading"><h2>合约对照</h2><span id="state"></span></div>
+      <div class="switch" id="units" role="group" aria-label="展示指标">
+        <button data-value="points">贴水点数</button><button data-value="rate" aria-pressed="true">贴水率</button><button data-value="annual">年化贴水率</button>
+      </div>
+    </div>
+    <div id="matrix"></div>
+    <div class="feed"><span id="status" role="status"></span><button id="refresh"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M17 9a7 7 0 1 0-1.3 5M17 3v6h-6"/></svg>检查行情</button></div>
+  </section>
+  <section class="panel trends">
+    <div class="bar">
+      <div class="heading"><h2 id="title">贴水走势</h2></div>
+      <div id="periods" class="switch" role="group" aria-label="走势区间">
+        <button data-value="0" aria-pressed="true">分时</button><button data-value="1">1个月</button><button data-value="3">3个月</button><button data-value="6">6个月</button><button data-value="12">1年</button>
+      </div>
+    </div>
+    <div class="bar filters">
+      <div class="indexes" id="indexes" role="group" aria-label="选择指数">
+        <button data-value="IC" aria-pressed="true">中证500</button><button data-value="IM">中证1000</button><button data-value="IF">沪深300</button>
+      </div>
+      <select id="session" aria-label="查看交易日分时"></select>
+      <span id="range" hidden></span>
+    </div>
+    <div class="choices" id="curves" role="group" aria-label="显示或隐藏合约走势"></div>
+    <div id="chart" role="img" aria-label="四个到期月份的贴水走势"></div>
+    <div class="note" id="chart-info"></div>
+    <div id="slices"></div>
+  </section>
+  <details class="panel method"><summary>计算方法与数据来源</summary>
+    <p>贴水点数 = 现货指数 − 期货价格。贴水率 = 贴水点数 ÷ 现货指数 × 100%。年化贴水率 = 贴水率 × 365 ÷ 距交割的自然日数。交割日不算年化，临近到期时年化值容易放大。</p>
+    <p>近月、次月及随后两个季月按中金所挂牌顺序排列，交割后首个交易日换月。日线按期限衔接，不复权，换月前后的合约不同。采用收盘价，未扣除预期分红、融资及交易费用。</p>
+    <p>北京时间交易时段，页面在前台每分钟查询东方财富期指和腾讯指数，期指报价可能延迟约 15 分钟。仅配对同一分钟的数据，缺失留空。午休和收盘后继续检查 20 分钟。</p>
+    <p>当天分时从打开页面开始记录。盘后归档从新浪财经和腾讯补齐全天分钟数据，按日线收盘价核对 15:00。历史分时最多保留 5 个交易日，日线保留 252 个交易日。</p>
+    <p>参考 <a href="https://www.csrc.gov.cn/csrc/c101954/c7555002/7555002/files/e4d83ebc724b46e2bcc7c4ef470e7592.pdf#page=194" target="_blank" rel="noopener noreferrer">证监会统计指标指引</a> · <a href="https://stock.eastmoney.com/gzqh.html" target="_blank" rel="noopener noreferrer">东方财富行情说明</a></p>
+  </details>
+</main>
+<script src="nav.js?v=9"></script>
+<script src="echarts.min.js"></script>
+<script src="data_etf_futures.js"></script>
+<script src="futures-model.js?v=1"></script>
+<script src="futures.js?v=1"></script>
+</body>
+</html>
