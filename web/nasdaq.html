@@ -7,7 +7,7 @@
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
 <meta name="robots" content="index,follow">
-<title>市场周期监控-纳指 ETF</title>
+<title>纳指ETF溢价率</title>
 <style>
   :root{
     --bg:#f4f6f9; --card:#ffffff; --line:#e6e9ef;
@@ -95,16 +95,16 @@
 <link rel="stylesheet" href="nav.css?v=4">
 <link rel="stylesheet" href="dashboard.css?v=2">
 <link rel="stylesheet" href="funds.css?v=1">
-<link rel="stylesheet" href="terminal.css?v=2">
+<link rel="stylesheet" href="terminal.css?v=3">
 </head>
 <body class="nasdaq">
 <div class="wrap">
   <header>
-    <h1>纳指 ETF 份额追踪</h1>
+    <h1>纳指ETF溢价率</h1>
     <p id="subtitle">—</p>
   </header>
 
-  <section class="nas-kpis" aria-label="纳指 ETF 汇总">
+  <section class="nas-kpis" aria-label="纳指ETF资金概览">
     <div>当日净申购 <small>亿元</small><strong id="nasFlow">—</strong></div>
     <div>合计份额 <small>亿份</small><strong id="nasShare">—</strong></div>
     <div>合计规模 <small>亿元</small><strong id="nasScale">—</strong></div>
@@ -168,8 +168,8 @@
 <script src="dashboard-dates.js?v=2"></script>
 <script src="echarts.min.js"></script>
 <script src="data_etf_nasdaq.js?v=7"></script>
-<script src="etf-app.js?v=39"></script>
+<script src="etf-app.js?v=40"></script>
 <script src="panel-fold.js?v=2"></script>
-<script src="nav.js?v=10"></script>
+<script src="nav.js?v=11"></script>
 </body>
 </html>

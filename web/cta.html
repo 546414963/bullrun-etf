@@ -6,7 +6,7 @@
 <meta http-equiv="X-Content-Type-Options" content="nosniff">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none';">
-<title>CTA 趋势仓位</title>
+<title>CTA资金趋势仓位</title>
 <link rel="stylesheet" href="nav.css?v=4">
 <link rel="stylesheet" href="dashboard.css">
 <link rel="stylesheet" href="semis.css?v=5">
@@ -14,20 +14,20 @@
 <script defer src="echarts.min.js"></script>
 <script defer src="data_semis.js"></script>
 <script defer src="cta.js?v=5"></script>
-<script defer src="nav.js?v=10"></script>
-<link rel="stylesheet" href="terminal.css?v=2">
+<script defer src="nav.js?v=11"></script>
+<link rel="stylesheet" href="terminal.css?v=3">
 </head>
 <body>
 <main class="wrap">
 <header>
-<h1>CTA 趋势仓位</h1>
+<h1>CTA资金趋势仓位</h1>
 <p>收盘趋势、历史下跌风险与模拟调仓 · 模型仓位不代表基金实际持仓</p>
 <div class="data-date">美股收盘 <time id="asof">—</time></div>
 </header>
 <div id="notice" role="status">正在读取指数行情…</div>
 <div id="dashboard" hidden>
 <div id="markets" role="group" aria-label="选择指数"></div>
-<section class="panel overview" aria-label="趋势仓位概览">
+<section class="panel overview" aria-label="CTA资金趋势仓位概览">
 <div id="position" aria-live="polite"></div>
 <div class="trends">
 <div class="head"><h2>多周期趋势与均线</h2><span id="lastPrice"></span></div>

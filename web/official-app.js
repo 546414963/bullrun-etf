@@ -29,7 +29,7 @@
   var cur='1y';  /* 默认近一年（与原站一致） */
   var hoverDate=null;
 
-  console.log('[official] build v1.33');
+  console.log('[official] build v1.34');
   DashboardDates.show(activeDate());
   document.getElementById('subtitle').textContent='交易所每日清算后份额 · 自 '+C.start+' 起，共 '+C.tradingDays+' 个交易日';
   function activeDate(){

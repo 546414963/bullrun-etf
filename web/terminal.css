@@ -87,10 +87,12 @@ body.nav-collapsed .nav-scroll{padding:10px 9px}
 @media(max-width:700px){
   body,body.nav-collapsed{padding-left:0;transition:none}
   #sideNav,body.nav-collapsed #sideNav{position:relative;bottom:auto;width:100%;height:auto;transition:none;box-shadow:none}
-  #sideNav :is(.nav-head,.nav-section,.nav-shortcuts,.nav-label){display:none}
-  #sideNav .nav-scroll{display:grid;flex:auto;grid-template-columns:repeat(6,minmax(0,1fr));padding:5px 4px;gap:2px}
-  #sideNav .nav-item{flex-direction:column;align-items:center;justify-content:center;gap:3px;margin:0;padding:0;height:52px;line-height:1.25}
-  #sideNav .nav-item:after{content:attr(data-short);font-size:clamp(11px,3vw,13px);letter-spacing:0}
+  #sideNav :is(.nav-head,.nav-section,.nav-shortcuts){display:none}
+  /* 美股、境内市场各一行，直接使用与电脑端相同的栏目全名。 */
+  #sideNav .nav-scroll{display:grid;flex:auto;grid-template-columns:1fr 1.15fr 1fr;padding:5px 6px;gap:2px 4px}
+  #sideNav .nav-item{justify-content:center;gap:5px;margin:0;padding:0;height:40px;font-size:clamp(12px,3.15vw,14px);line-height:1.35}
+  #sideNav .nav-icon,#sideNav .nav-icon svg{width:16px;height:16px}
+  #sideNav .nav-label{display:block}
   .wm,body.nav-collapsed .wm{left:0}
   body>.wrap,body.fear-greed-history>main{padding:21px 12px 32px}
   .wrap>header,.wrap>header:has(.data-date){margin:0 2px 17px;gap:9px 5px}
@@ -99,6 +101,9 @@ body.nav-collapsed .nav-scroll{padding:10px 9px}
   .wrap>header .data-date{grid-row:1;grid-template-columns:auto;gap:1px;color:var(--muted);font-size:10px;text-align:right}
   .wrap>header .data-date:before{display:none}
   .wrap>header .data-date time{font-size:15px;color:var(--accent)}
+}
+@media(max-width:374px){
+  #sideNav .nav-icon{display:none}
 }
 @media(max-width:360px){
   body>.wrap,body.fear-greed-history>main{padding-inline:8px}

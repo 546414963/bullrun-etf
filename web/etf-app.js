@@ -1,4 +1,4 @@
-/* etf-app.js  纳指ETF追踪页
+/* etf-app.js  纳指ETF溢价率
  * 严格对齐 nasdaq.html 里的 id：fundTable / bannerMeta / premChips / flowRanges / shareRanges
  */
 
@@ -80,7 +80,7 @@
     var net = document.getElementById('nasFlow');
     net.textContent=fmt(today.flow,2);
     net.className=today.flow>0?'c-up':today.flow<0?'c-down':'';
-    document.getElementById('subtitle').textContent=fundCodes.length+' 只纳指 ETF · 份额、净申购与溢价率';
+    document.getElementById('subtitle').textContent=fundCodes.length+' 只纳指ETF · 溢价率、份额与净申购';
     document.getElementById('nasShare').textContent=today.share==null?'—':today.share.toFixed(2);
     document.getElementById('nasScale').textContent=scale==null?'—':scale.toFixed(2);
     document.getElementById('nasTop').textContent=top==null?'—':(top*100).toFixed(1)+'%';
