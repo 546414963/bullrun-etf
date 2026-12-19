@@ -12,8 +12,11 @@
     return pad(Math.floor(t / 60)) + ':' + pad(t % 60);
   }));
   const valid = n => Number.isFinite(n) && n > 0 && n < 1e6;
+  function daysLeft(day, expiry) {
+    return (Date.parse(expiry) - Date.parse(day)) / 86400000;
+  }
   function basis(spot, future, day, expiry) {
-    const left = (Date.parse(expiry) - Date.parse(day)) / 86400000;
+    const left = daysLeft(day, expiry);
     if (!Number.isInteger(left) || left < 0 || !valid(spot) || !valid(future)) return null;
     const points = (Math.round(spot * 100) - Math.round(future * 100)) / 100;
     const rate = points / spot * 100;
@@ -22,6 +25,14 @@
   function beijing(epoch) {
     const iso = new Date(epoch + 28800000).toISOString();
     return {day: iso.slice(0,10), time:iso.slice(11,16)};
+  }
+  // 行情分钟与北京时间的差值。午间和盘后停在对应收盘点时，不把休市算成延迟。
+  function lagMinutes(day, time, epoch) {
+    const now = beijing(epoch);
+    if (day!==now.day || !minutes.includes(time) || time>now.time) return null;
+    if (time==='15:00' || (time==='11:30' && now.time<'13:01')) return 0;
+    const minute = t => Number(t.slice(0,2))*60 + Number(t.slice(3));
+    return minute(now.time)-minute(time);
   }
   function market(archive, epoch) {
     const {day, time} = beijing(epoch);
@@ -39,14 +50,26 @@
   }
   function spotRows(json, code, day) {
     const data = json?.data?.[indexes[code]]?.data;
-    const quotes = data?.find(d => d.date === day.replaceAll('-', ''))?.data || [];
+    // 单日接口返回对象，备用多日接口返回数组。两个接口均校验标的和交易日。
+    const group = (Array.isArray(data) ? data : [data]).find(d => d?.date === day.replaceAll('-', ''));
     const result = new Map();
-    for (const row of quotes) {
+    if (!Array.isArray(group?.data)) return result;
+    for (const row of group.data) {
+      if (typeof row !== 'string') continue;
       const [hhmm, price] = row.split(/\s+/);
       const time = hhmm.slice(0,2) + ':' + hhmm.slice(2);
       if (minutes.includes(time) && valid(+price)) result.set(time, +price);
     }
     return result;
+  }
+  function coversContracts(json, months) {
+    const symbols = new Set(json?.list?.filter(q => q.sc === 220).map(q => q.dm));
+    return codes.every(code => months.every(m => symbols.has(code+m)));
+  }
+  // 延迟的期指可复用已结束分钟的指数。当天尚未结束的那一分钟要重新查询。
+  function canReuse(cache, day, times) {
+    return cache?.day === day && times.length > 0 &&
+      times.every(t => t < cache.before && cache.rows.has(t));
   }
   function futuresRows(json, day, months, at) {
     const results = new Map();
@@ -85,5 +108,6 @@
     start.setUTCDate(Math.min(d.getUTCDate(), last.getUTCDate()));
     return start.toISOString().slice(0,10);
   }
-  return {indexes, codes, minutes, basis, beijing, market, spotRows, futuresRows, join, startDate};
+  return {indexes, codes, minutes, daysLeft, basis, beijing, lagMinutes, market, spotRows, coversContracts,
+    canReuse, futuresRows, join, startDate};
 });

@@ -24,15 +24,15 @@
   };
 
   var NAV_CONFIG = [
-    {id:'etf',      label:'宽基指数ETF', short:'宽基ETF', color:'#8b7cff', icon:ICONS.etf, route:'official.html',
+    {id:'etf',      label:'官军资金监控', short:'官军资金', color:'#8b7cff', icon:ICONS.etf, route:'official.html',
      match:['official.html','official-v2.html','etf.html','csi500.html','csi1000.html','chinext.html','star50.html']},
-    {id:'nasdaq',   label:'纳指ETF', color:'#1fc7b0', icon:ICONS.nasdaq, route:'nasdaq.html',
+    {id:'futures', label:'滚IC贴水', short:'滚IC贴水', color:'#336acf', icon:ICONS.futures, route:'futures.html', match:['futures.html']},
+    {id:'nasdaq',   label:'纳指ETF溢价率', short:'纳指溢价', color:'#1fc7b0', icon:ICONS.nasdaq, route:'nasdaq.html',
      match:['nasdaq.html']},
     {id:'semis', label:'美股半导体', short:'半导体', color:'#3b68da', icon:ICONS.chip, route:'semis.html', match:['semis.html','buybacks.html']},
-    {id:'cta', label:'CTA 趋势仓位', short:'CTA', color:'#0b8b83', icon:ICONS.cta, route:'cta.html', match:['cta.html']},
+    {id:'cta', label:'CTA资金趋势仓位', short:'CTA仓位', color:'#0b8b83', icon:ICONS.cta, route:'cta.html', match:['cta.html']},
     {id:'feargreed', label:'恐慌与贪婪', short:'恐慌贪婪', color:'#f59042', icon:ICONS.gauge, route:'fear-greed.html',
      match:['fear-greed.html','fear-greed-history.html']},
-    {id:'futures', label:'股指期货贴水', short:'期指贴水', color:'#336acf', icon:ICONS.futures, route:'futures.html', match:['futures.html']},
   ];
 
   var KEY_COLLAPSE='sideNav.collapsed';
@@ -96,7 +96,7 @@
     var scroll='<div class="nav-scroll">';
     var menu=NAV_CONFIG;
     if(!legacyLayout){
-      var order=['feargreed','cta','semis','etf','nasdaq','futures'];
+      var order=['feargreed','cta','semis','etf','futures','nasdaq'];
       menu=order.map(function(id){return NAV_CONFIG.find(function(it){return it.id===id;});});
     }
     menu.forEach(function(it){

@@ -99,14 +99,47 @@ class FuturesArchiveTest(unittest.TestCase):
         self.assertIsNone(rows[-1][1])
 
     def test_supplement_failure_isolated_and_cached(self):
-        quotes = f.Quotes.__new__(f.Quotes)
-        quotes.loaded = {}
+        quotes = f.Quotes()
         quotes.http = Mock()
         quotes.http.get.side_effect = TimeoutError
         with patch("time.sleep"), patch("builtins.print"):
             self.assertEqual(quotes.supplement("IC2703"), {})
             self.assertEqual(quotes.supplement("IC2703"), {})
         quotes.http.get.assert_called_once()
+
+    @patch("time.sleep")
+    def test_throttled_quotes_respect_retry_after_and_preserve_archive_budget(self, sleep):
+        quotes = f.Quotes()
+        quotes.http = Mock()
+        throttled = Mock(status_code=429, headers={"Retry-After": "15"})
+        success = Mock(status_code=200)
+        success.json.return_value = [{"d": "2026-12-17", "c": 4100}]
+        quotes.http.get.side_effect = [throttled, success, Mock(status_code=429, headers={})]
+        self.assertEqual(quotes.get("IC2703"), {"2026-12-17": 4100})
+        sleep.assert_any_call(15)
+        self.assertEqual(quotes.wait_budget, 45)
+        with self.assertRaisesRegex(f.QuotePaused, "429"):
+            quotes.get("IC2706")
+        with self.assertRaises(f.QuotePaused):
+            quotes.get("sh000905")
+        self.assertEqual(quotes.http.get.call_count, 3)
+        self.assertEqual(f.retry_seconds(None), 60)
+        with patch("time.time", return_value=1000):
+            self.assertEqual(f.retry_seconds("Thu, 01 Jan 1970 00:18:00 GMT"), 80)
+
+    @patch("time.sleep")
+    def test_denied_source_skips_retries_and_same_provider_backup(self, _sleep):
+        quotes = f.Quotes()
+        quotes.http = Mock()
+        quotes.http.get.return_value = Mock(status_code=403)
+        with self.assertRaisesRegex(f.QuotePaused, "403"):
+            quotes.get("IC2701")
+        with patch("builtins.print"):
+            self.assertEqual(quotes.supplement("IC2701"), {})
+            quotes.http.get.assert_called_once()
+            self.assertEqual(quotes.supplement("sh000300"), {})
+            self.assertEqual(quotes.supplement("sh000905"), {})
+        self.assertEqual(quotes.http.get.call_count, 2)
 
     def test_published_data_matches_daily(self):
         data = f.read_js(f.TARGET)

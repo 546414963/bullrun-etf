@@ -5,6 +5,7 @@ import math
 import time
 from datetime import date, timedelta
 from decimal import Decimal, ROUND_HALF_UP
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 from futures_calendar import CONFIRMED_THROUGH, contracts, expiry_estimated, generate_calendar
@@ -76,14 +77,49 @@ def fill_gaps(day, rows, col, alternate):
             row[col] = alternate.get(f"{day} {row[0]}")
 
 
+class QuotePaused(RuntimeError):
+    """本次盘后任务停止访问该行情源，不再切换同源接口重试。"""
+
+
+def retry_seconds(value):
+    text = (value or "").strip()
+    if text.isascii() and text.isdecimal():
+        return max(1, int(text)) if len(text) < 12 else math.inf
+    try:
+        return max(1, math.ceil(parsedate_to_datetime(text).timestamp() - time.time()))
+    except (TypeError, ValueError, OverflowError, OSError):
+        return 60
+
+
 class Quotes:
     def __init__(self, cache=None):
         import requests
         self.http = requests.Session()
+        self.paused = set()
+        self.wait_budget = 60
         self.cache = cache
         if cache:
             cache.mkdir(parents=True, exist_ok=True)
         self.loaded = {}
+
+    def request(self, url, params, timeout):
+        source = "腾讯" if "gtimg.cn/" in url else "新浪"
+        if source in self.paused:
+            raise QuotePaused(f"{source}本轮已暂停")
+        time.sleep(1 if source == "腾讯" else .18)
+        response = self.http.get(url, params=params, timeout=timeout)
+        if response.status_code == 429:
+            # GitHub 的期指步骤限时 4 分钟，等待总计不超过 60 秒，超出时留待后续补采。
+            wait = retry_seconds(response.headers.get("Retry-After"))
+            if wait <= self.wait_budget:
+                self.wait_budget -= wait
+                time.sleep(wait)
+                response = self.http.get(url, params=params, timeout=timeout)
+        if response.status_code in (403, 429):
+            self.paused.add(source)
+            raise QuotePaused(f"{source}行情 HTTP {response.status_code}，本轮停止请求")
+        response.raise_for_status()
+        return response
 
     def get(self, symbol, minute=False):
         key = f"{symbol}-{'m' if minute else 'd'}"
@@ -108,11 +144,9 @@ class Quotes:
                 url = "https://stock2.finance.sina.com.cn/futures/api/json.php/InnerFuturesNewService.getFourDaysLine"
                 params = {"symbol": symbol}
             try:
-                time.sleep(.18)
-                response = self.http.get(url, params=params, timeout=8)
-                response.raise_for_status()
+                response = self.request(url, params, timeout=8)
                 self.loaded[key] = parse_supplement(symbol, response.json())
-            except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, ArithmeticError) as exc:
+            except (QuotePaused, OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, ArithmeticError) as exc:
                 print(f"{symbol} 补充分时不可用，保留缺口 ({type(exc).__name__})")
                 self.loaded[key] = {}
         return self.loaded[key]
@@ -129,10 +163,10 @@ class Quotes:
             if minute:
                 params["type"] = 1
         for attempt in range(2):
-            time.sleep(1 if attempt else 0.18)
+            if attempt:
+                time.sleep(1)
             try:
-                response = self.http.get(url, params=params, timeout=9)
-                response.raise_for_status()
+                response = self.request(url, params, timeout=9)
                 data = response.json()
                 return parse(data["result"]["data"] if spot else data, minute)
             except (OSError, ValueError, TypeError, KeyError) as error:

@@ -1,63 +1,97 @@
 /* 期指工作台 */
 .futures main *{box-sizing:border-box}
-.futures main{font-size:14px;--discount:#175bc5;--premium:#b65410}
+.futures main{font-size:14px;--discount:#cf3443;--premium:#00805a;--accent:#2456c5;--muted:#586c85;
+  --light:#f3f6fb;--line-color:#e5ebf3;--warning:#9b590b}
 .futures main button,.futures select{font:inherit;cursor:pointer;color:inherit;background:none;border:0;padding:0}
 .futures main button:disabled{opacity:.55;cursor:wait}
 .futures .positive{color:var(--discount)}
 .futures .negative{color:var(--premium)}
-.key{margin-left:13px;display:inline-flex;align-items:center;gap:5px}
+.futures .wrap>header p{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px}
+#formula{margin-right:5px}
+.key{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:6px;font-size:12px;font-weight:600}
+.key.positive{background:#fcebee}
+.key.negative{background:#e1f5ed}
 .key:before,#state:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor}
 .futures .panel{padding:22px 24px 18px;margin-top:18px}
 .futures h2{margin:0;font-size:18px;letter-spacing:.02em}
 .futures .bar,.heading,.feed,.choices,#state,.futures #refresh,.indexes{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .futures .bar,.feed{justify-content:space-between}
-.futures .switch{display:flex;gap:2px;padding:3px;background:#eff3f9;border-radius:9px;font-size:13px}
+.futures .switch{display:flex;gap:2px;padding:3px;background:#eef2f8;border-radius:9px;font-size:13px}
+.secondary{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
 .futures .switch button{flex:auto;padding:7px 14px;border-radius:6px;color:#516783;line-height:1.4}
-.futures .switch button[aria-pressed=true]{background:white;box-shadow:0 1px 5px #253c631c;color:#2057cc;font-weight:650}
+.futures .switch button[aria-pressed=true]{background:white;box-shadow:0 1px 5px #253c631c;color:var(--accent);font-weight:650}
 .futures .switch button:hover,.indexes button:hover{color:var(--accent)}
 #state{font-size:12px;gap:6px;border-radius:6px;padding:4px 9px;background:#edf2f7;color:#526984}
-#state.live{background:#e7f8f3;color:#00785e}
+#state.live{background:#eaf1ff;color:var(--accent)}
+#state.paused{color:var(--warning);background:#fff2d9}
 #matrix{margin-top:20px}
 .matrix-row,.matrix-head,.cut{display:grid;grid-template-columns:1.08fr repeat(4,1fr);align-items:center;text-align:right}
 .matrix-head,.row-foot,.feed,#range,.choices,.note,.method p,.cut{font-size:12px;line-height:1.6;color:var(--muted)}
-.matrix-head{padding:0 0 11px}
+.matrix-head{padding:9px 0;background:var(--light);border-radius:8px;align-items:center}
 .matrix-head strong,.matrix-head small{display:block;font-size:13px;color:#354c6a;font-weight:600}
+.matrix-head strong:before{content:"";display:inline-block;width:13px;height:3px;border-radius:2px;
+  background:var(--line);vertical-align:middle;margin-right:6px}
 .matrix-head small{font-size:12px;font-weight:400;color:var(--muted)}
-.matrix-row,.cut{border-top:1px solid #e8edf5}
-.matrix-row{padding:14px 0}
+.matrix-row,.cut{border-top:1px solid var(--line-color)}
+.matrix-head+.matrix-row{border-top:none}
+.matrix-row:hover,.cut:not(:first-child):hover{background:#f8faff}
+.matrix-row{padding:13px 0}
 .matrix-head>div,.matrix-row>div,.cut>span{padding:0 15px 0 4px;min-width:0}
-.matrix-head>div:first-child,.matrix-row>div:first-child,.cut>span:first-child{text-align:left;padding-left:4px}
-.matrix-row h3{font-size:15px;line-height:1.6;margin:0 0 2px}
+.matrix-head>div:first-child,.matrix-row>div:first-child,.cut>span:first-child{text-align:left;padding-left:12px}
+.matrix-row h3{font-size:16px;line-height:1.6;margin:0 0 3px}
 .matrix-row h3 small{color:var(--muted);font-weight:500;font-size:12px}
-.matrix-row .spot{font-size:19px;line-height:1.3}
+.matrix-row .spot{font-size:13px;line-height:1.3;color:var(--muted)}
 .matrix-row .spot-time{color:var(--muted);font-size:11px;margin-left:6px}
+.matrix-row .lag{display:block;color:var(--warning);font-size:11px;line-height:1.5}
+.matrix-row .lag:empty{display:none}
 .quote{border-left:1px solid #edf0f7}
-.quote b{font:650 21px/1.3 "Segoe UI",sans-serif;letter-spacing:-.015em}
-.quote .row-foot{white-space:nowrap}
-.quote .earlier{display:block;color:#a5520e;font-size:11px}
+.quote b{font:700 22px/1.25 "Segoe UI",sans-serif;letter-spacing:-.015em}
+.quote .row-foot{white-space:nowrap;font-size:11.5px;margin-top:3px}
+.aux{display:block;font-weight:550;font-size:14px;line-height:1.45}
+.aux small{font-size:11px;color:var(--muted);font-weight:400;margin-right:5px}
+.quote .earlier{display:block;color:var(--warning);font-size:11px}
+.quote b:not(.positive,.negative){color:#5f7086}
 .quote .tenor,.mobile-term{display:none}
-.row-foot span{color:#344f71;margin-left:5px}
-.feed{border-top:1px solid #e8edf5;padding:14px 0 0;gap:7px}
+.row-foot span{margin-left:6px}
+.feed{border-top:1px solid var(--line-color);padding:14px 0 0;gap:7px}
 .feed #status{flex:1 1 180px}
-#status.warn,#error{color:#a5520e}
-.futures #refresh{color:var(--accent);gap:4px;font-weight:550;min-height:26px}
+#status.warn,#error{color:var(--warning)}
+.futures #refresh{color:var(--accent);gap:5px;font-weight:550;min-height:30px;padding:2px 10px;border-radius:7px;background:#eef4ff}
+.futures #refresh:not(:disabled):hover{background:#e1ebff}
+.futures #refresh:disabled{cursor:default}
 .filters{margin:10px 0 0;border-bottom:1px solid #e1e8f2;min-height:46px}
 .indexes{gap:22px}
 .futures .indexes button{font-weight:550;color:#536881;padding:14px 0 12px;border-bottom:3px solid transparent;margin-bottom:-1px}
 .futures .indexes [aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
 .futures select{font-size:13px;line-height:1.6;border:1px solid var(--border);padding:5px 7px;border-radius:7px;color:#324967}
-.choices{padding:18px 0 5px;gap:20px}
-.choices button{display:inline-flex;gap:6px;align-items:center}
-.choices button:before{content:"";display:inline-block;width:16px;height:3px;border-radius:3px;background:var(--line)}
-.choices button[aria-pressed=false]{color:#8595ab;text-decoration:line-through}
-.choices button[aria-pressed=false]:before{background:#bac5d5}
-#chart{height:340px;width:100%}
+.choices{padding:14px 0 11px;gap:6px}
+.futures .choices button{display:inline-flex;justify-content:center;gap:6px;align-items:center;font-weight:550;
+  color:#485e7a;padding:6px 12px;border:1px solid var(--border);border-radius:7px;min-height:32px}
+.futures .choices button:hover{background:#f4f8ff;border-color:#c3d4ef}
+.choices button:not(.compare):before{content:"";display:inline-block;width:13px;height:3px;border-radius:3px;background:var(--line)}
+.futures .choices button[aria-pressed=true]{border-color:#b2caff;background:#edf3ff;color:var(--accent);font-weight:650}
+.choices button:not(.compare)[aria-pressed=true]:before{background:linear-gradient(to right,var(--discount) 50%,var(--premium) 50%)}
+.choices:has(.compare[aria-pressed=false]) button[aria-pressed=false]:before{background:#c0cbe0}
+#chart{height:480px;width:100%}
+.tip-index,.tip-price{color:var(--muted);font-size:11px}
+.basis-tip{display:grid;grid-template-columns:repeat(4,auto);gap:6px 14px;line-height:1.4;text-align:right;align-items:center;
+  margin-top:6px;border-top:1px solid var(--border);padding-top:6px}
+.basis-tip small{color:var(--muted);font-size:11px}
+.basis-tip small:first-child,.basis-tip .tip-month{text-align:left}
+.basis-tip .tip-month small{display:block;font-size:10px}
+.basis-tip b{font-size:13px}
+.basis-tip i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px}
 .note{padding:4px 0 0}
 #slices:not(:empty){margin-top:18px}
 .cut{padding:9px 0}
-.cut:first-child{border:0;background:#f4f7fc;border-radius:7px}
+.cut:first-child{border:0;background:var(--light);color:#3e5270;border-radius:7px;font-weight:550}
 .cut>span:first-child{padding-left:13px}
 .cut b{font-size:14px;font-weight:600}
+.cut .aux,.cut small{display:block;font-size:12px;font-weight:400}
+.cut:not(:first-child)>span:first-child{color:#304766;font-weight:550;font-size:13px}
+.cut .focused{background:#f0f5ff;padding-block:9px;margin-block:-9px}
+.cut:first-child .focused{color:var(--accent);align-self:stretch;display:flex;align-items:center;justify-content:flex-end;background:#e4edff}
+.cut small{color:var(--muted)}
 .futures .method{padding-block:16px}
 .method summary{cursor:pointer;font-weight:600}
 .method p{margin-bottom:0;font-size:13px;line-height:1.75}
@@ -71,6 +105,7 @@
 @media(max-width:830px){
   .futures .panel{padding:15px 14px}
   .quote .row-foot{font-size:11px}
+  .quote .aux{font-size:13px}
   .matrix-row>div,.matrix-head>div{padding-right:5px}
   .futures .switch button{padding:7px 10px}
   .cut>span{padding-right:5px}
@@ -81,40 +116,66 @@
   .futures .bar{gap:10px}
   .futures .switch{width:100%;font-size:12px}
   .futures .switch button{padding:7px 3px}
-  .key{margin-left:6px;gap:3px}
+  .secondary{width:100%}
+  .secondary>span{white-space:nowrap}
+  .secondary .switch{flex:1}
+  .futures .wrap>header p{gap:5px}
+  #formula{margin-right:1px}
+  .key{gap:3px;font-size:11px;padding:2px 5px}
   .matrix-head{display:none}
   #matrix{margin-top:6px}
   .matrix-row{grid-template-columns:repeat(4,minmax(0,1fr));padding:12px 0 14px}
   .matrix-row:first-child{border:0}
-  .matrix-row>div:first-child{grid-column:1/-1;display:flex;align-items:baseline;gap:6px;padding:0 0 10px}
+  .matrix-row>div:first-child{grid-column:1/-1;display:flex;align-items:baseline;gap:6px;padding:0 0 10px;flex-wrap:wrap}
   .matrix-row h3{font-size:14px;margin:0}
-  .matrix-row .spot{font-size:15px;margin-left:auto}
+  .matrix-row .spot{font-size:11px;margin-left:auto}
   .matrix-row .spot-time{font-size:11px}
+  .matrix-row .lag{margin-left:0}
   .matrix-row>div.quote{padding:0 2px;text-align:center}
   .matrix-row .quote:nth-child(2){border:0}
-  .quote b{font-size:clamp(13px,3.95vw,18px);display:block;margin:3px 0;letter-spacing:-.04em}
+  .quote b{font-size:clamp(13px,4.1vw,18px);display:block;margin:3px 0 1px;letter-spacing:-.035em}
+  .quote .aux{font-size:clamp(11px,3.25vw,14px)}
+  .quote .aux small{display:none}
   .quote .tenor{display:block;font-size:11px;color:#556c87}
   .quote .row-foot{font-size:0}
   .row-foot span{display:block;font-size:11px;margin:0}
   .quote .mobile-term{display:block;font-size:10px;color:var(--muted);margin-top:2px}
-  .futures #refresh{min-height:32px}
+  .futures #refresh{min-height:32px;padding-inline:7px}
   .feed{font-size:11px;padding-top:9px}
   .futures .filters{gap:6px;margin-top:6px}
   .indexes{font-size:13px;gap:15px}
   .futures select{font-size:12px;padding:5px}
-  .choices{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding-top:14px}
-  .choices button{justify-content:center;gap:4px;font-size:11px;min-height:24px}
-  .choices button:before{width:10px}
-  #chart{height:288px}
-  .cut,.cut b{font-size:11px}
+  .choices{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:12px 0 9px}
+  .futures .choices button{gap:4px;font-size:11px;min-height:36px;padding:5px 0;white-space:nowrap}
+  .choices button:not(.compare):before{width:9px}
+  #chart{height:415px}
+  .cut,.cut small,.cut .aux{font-size:11px}
+  .cut b,.cut:not(:first-child)>span:first-child{font-size:12px}
   .cut>span,.cut>span:first-child{padding:0 2px}
+  .basis-tip{column-gap:9px}
   .method p{font-size:12px}
 }
 @media(max-width:390px){
+  .basis-tip{column-gap:8px}
+  .futures .wrap>header:has(.data-date){gap:8px 3px}
+  .futures .wrap>header h1{font-size:clamp(17px,5vw,20px)}
+  .futures .wrap>header p{font-size:clamp(11px,3vw,12px)}
   .futures .filters{padding-bottom:8px}
   .futures .panel{padding-inline:10px}
   .futures .filters select{width:100%}
   .quote b{font-size:clamp(12px,3.7vw,14px)}
-  .cut b{font-size:10px}
+  .cut b,.cut:not(:first-child)>span:first-child{font-size:11px}
+  .cut .aux,.cut small{font-size:10px}
   .indexes{gap:22px}
+}
+@media(max-width:360px){
+  .futures .wrap>header p{gap:4px}
+  .key{padding-inline:4px}
+  .key:before{width:5px;height:5px}
+  .matrix-row>div:first-child{gap:4px}
+  .futures .choices button{gap:3px;font-size:10px}
+  .choices button:not(.compare):before{width:6px}
+  .basis-tip{column-gap:5px;font-size:11px}
+  .basis-tip b{font-size:12px}
+  .matrix-row .lag{font-size:10px}
 }
